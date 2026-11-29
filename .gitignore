@@ -5,3 +5,8 @@
 
 # local testing files
 tempfiles/
+
+# compiled code
+src/*.o
+src/*.so
+src/*.dll
