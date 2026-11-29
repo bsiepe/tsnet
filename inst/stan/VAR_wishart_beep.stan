@@ -5,6 +5,7 @@ data {
   int<lower=0> K; // number of predictors
   int<lower=0> T; // number of time points
   array[T] int beep; // beep number
+  array[T] int<lower=0, upper=1> has_prev; // 0: transition into t not modeled
   array[T] vector[K] Y; // responses
   // Priors
   matrix[K,K] prior_Beta_loc; // locations for priors on Beta matrix
@@ -58,7 +59,7 @@ model {
   target+=   inv_wishart_lpdf(Theta | prior_delta + K - 1, prior_S);  // prior on precision matrix
   if(prior_only == 0){
     for(t in 2:T){
-      if(beep[t] > first_beep){
+      if(has_prev[t] == 1){
         vector[K] mu = Beta * Y[t-1,];
         target += multi_normal_lpdf(Y[t,] | mu, Sigma);
       }
@@ -68,10 +69,11 @@ model {
 ////////////////////////////////////////////////////////////////////////////////
 generated quantities{
   int min_beep = first_beep;
-  vector[T-1] log_lik;
+  // zero for transitions that are not modeled
+  vector[T-1] log_lik = rep_vector(0, T - 1);
   {
     for(t in 2:T){
-      if(beep[t] > first_beep){
+      if(has_prev[t] == 1){
         vector[K] mu = Beta * Y[t-1,];
         log_lik[t-1] = multi_normal_lpdf(Y[t, ] | mu, Sigma);
       }

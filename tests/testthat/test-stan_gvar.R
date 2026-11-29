@@ -89,6 +89,31 @@ test_that("rmv_overnight and beep work for both priors",{
   expect_s4_class(result$stan_fit, "stanfit")
 })
 
+test_that("the _beep models skip the transitions marked in R", {
+  data(ts_data)
+  example_data <- ts_data[1:40, 1:3]
+  # day 2 starts at beep 2, so the rule of version 0.2.0 kept its overnight
+  # transition
+  beep <- c(1:10, 2:10, 1:10, 1:11)
+  day <- rep(1:4, c(10, 9, 10, 11))
+  skipped <- c(1, 11, 20, 30)
+
+  for (cov_prior in c("LKJ", "IW")) {
+    fit <- suppressWarnings(stan_gvar(example_data,
+      beep = beep, day = day, cov_prior = cov_prior, rmv_overnight = TRUE,
+      n_chains = 1, iter_warmup = 50, iter_sampling = 50, refresh = 0
+    ))
+    expect_equal(which(fit$arguments$has_prev == 0), skipped)
+    expect_equal(fit$arguments$day, day)
+
+    log_lik <- rstan::extract(fit$stan_fit, "log_lik")$log_lik
+    # VAR_LKJ_beep stores the transition into t at t, VAR_wishart_beep at t - 1
+    if (cov_prior == "IW") log_lik <- cbind(0, log_lik)
+    expect_true(all(log_lik[, skipped] == 0))
+    expect_true(all(log_lik[, -skipped] != 0))
+  }
+})
+
 
 test_that("stan_gvar accepts custom priors",{
   data(ts_data)
