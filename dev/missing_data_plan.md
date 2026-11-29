@@ -33,6 +33,18 @@ Questions for reviewers are marked **[Q]** and collected at the end.
   infinite values are spelled out (4.). Sensitivity to the initial-value
   prior is checked in validation (6.).
 
+### Changes after review 2
+
+- One transition mask `has_prev`, computed in R, replaces the
+  `beep[t] > min(beep)` rule inside the `_beep` models and defines which
+  missing values get the initial-value prior (4.).
+- Validation: fixed replication counts, a pilot run, a smaller design,
+  numerical ship criteria with MCSEs, an MAR generator that depends only on
+  observed values, and each fit's own shift and scale (6.).
+- `mu` is described as the process mean only for stationary draws (2.).
+- Cost of `complete_data()` corrected to O(TK) (4.).
+- Notes on how mlts handles gaps (10.).
+
 ---
 
 ## 1. Current state (main, 42f1b4b)
@@ -64,6 +76,11 @@ On the transformed data scale (see 3.), for t = 2, ..., T:
 
 `Y` is the completed data: observed values plus the missing-value
 parameters `Y_mis`.
+
+`mu` is the fixed point of the process. Only for stationary draws of `Beta`
+(spectral radius below 1) is it the long-run process mean; the models do not
+constrain `Beta` to be stationary. The docs say so, in line with the
+existing stationarity notes of `simulate()` and `check_eigen()`.
 
 Values that are never an outcome of a modeled transition (t = 1, and in the
 `_beep` models the first beep of each day) are currently conditioned on. If
@@ -150,12 +167,34 @@ fewer tests); version 0.2.0 stays installable for reproducing old results.
   treats the remaining rows as consecutive.
 - `beep` (currently not validated at all): if given, it must have length
   `nrow(data)` and contain positive integers without `NA`; otherwise error.
-  A new day starts where the beep number does not increase. Within a day,
-  warn if the beep number increases by more than 1, which suggests dropped
-  rows. This also matters with `rmv_overnight = FALSE`, because the
-  standard models would then treat the rows around the gap as consecutive.
-  False positives are possible if a design numbers beeps by schedule slots
-  that are skipped on purpose; the warning text says so. **[Q5]**
+- Day boundaries are defined once, in R: a new day starts at row t > 1 if
+  `beep[t] <= beep[t-1]`. From this, R computes the transition mask
+  `has_prev[t]` (0 for t = 1 and, with `rmv_overnight = TRUE`, for the first
+  row of each day; 1 otherwise). The mask is the only source of truth: the
+  `_beep` models use it in the likelihood and in `log_lik`, and missing
+  values at rows with `has_prev = 0` get the initial-value prior. The
+  standard models skip only t = 1, as now.
+- Two warnings when `beep` is given (also with `rmv_overnight = FALSE`,
+  where the standard models would treat the rows around a gap as
+  consecutive): **[Q5]**
+  - within a day, the beep number increases by more than 1;
+  - a day after the first starts above `min(beep)`.
+
+  Both suggest dropped rows, and the message asks to insert missed beeps as
+  `NA` rows. False positives are possible if a design numbers beeps by
+  schedule slots that are skipped on purpose; the warning text says so. The
+  first day may start at any beep (a study that starts at noon).
+- For every input that passes both checks, the new mask equals the current
+  `beep[t] > min(beep)` rule, so results do not change. For inputs that
+  trigger the second warning they do change: the current rule includes the
+  overnight transition into a day that starts above `min(beep)`. This
+  happens today when users drop rows with missing values before fitting
+  (necessary until now) and the first beep of a day was missing. This is a
+  bug fix for NEWS.
+- Without a day variable, some gaps stay ambiguous: if day 1 ends at beep 6
+  and day 2 starts at beep 8 (both partly dropped), the rows look like one
+  day with a gap. The first warning catches this, but the transition is
+  kept. An optional `day` argument, as in mlts, would resolve it. **[Q9]**
 - Error for infinite values in observed cells, and for a column with fewer
   than 2 observed values (regular fits only, see 3.).
 
@@ -170,17 +209,24 @@ Data block additions:
     vector[K] prior_Mu_loc;
     vector[K] prior_Mu_scale;
 
+The `_beep` models additionally get
+`array[T] int<lower=0, upper=1> has_prev;` (see Input) and use it instead of
+`beep[t] > first_beep`. `beep` stays in their data for the `ahead` forecast.
+
 `Y` keeps its type; missing cells are filled with 0 in R. Parameters:
 `vector[K] mu; vector[N_mis] Y_mis;`. A user-defined Stan function
-`complete_data(Y, Y_mis, mis_t, mis_k)` returns the completed `Y` (O(N_mis)
-per call). It is called in the model block and again in generated
-quantities, because a local variable of the model block is not visible
-there. Storing the completed data as a transformed parameter would also
-work, but would save T × K values per draw. The likelihood loop is
-unchanged apart from subtracting `mu`.
+`complete_data(Y, Y_mis, mis_t, mis_k)` returns the completed `Y`. It copies
+`Y` and replaces N_mis cells, so it costs O(TK + N_mis) per call, small
+next to the O(TK²) likelihood; the runtime benchmark covers this. It is
+called in the model block and again in generated quantities, because a
+local variable of the model block is not visible there. Storing the
+completed data as a transformed parameter would also work, but would save
+T × K values per draw. The likelihood loop is unchanged apart from
+subtracting `mu`; the local variable `mu` that the models now use for the
+conditional mean is renamed.
 
-`mis_free` is computed in R (t = 1, or first beep of a day in the `_beep`
-models) so the Stan code does not need the beep logic twice.
+`mis_free` is `1 - has_prev[mis_t]`, so the prior and the likelihood cannot
+disagree.
 
 `prior_only = 1` skips the likelihood as now and `mu` is sampled from its
 prior. In prior-only mode R passes `N_mis = 0`, since the data values are
@@ -239,21 +285,37 @@ The correct observed-data `log_lik` (marginalizing the missing components of
 ## 6. Validation
 
 Script `dev/missing_data_checks.R` (not part of the package), results in
-`dev/output/`. Data from `simulate_gvar()` with a fixed truth (K = 3 and
-K = 6, moderate and strong autoregression), n_t = 50, 100, 200.
+`dev/output/`. Data from `simulate_gvar()` with a fixed truth and nonzero
+generating means.
+
+Design (the full factorial of the first draft would need roughly 17,000
+fits at 100 replications):
+
+- core: K = 3, moderate autoregression, n_t = 50, 100, 200, all seven
+  conditions below, 200 replications per cell;
+- extension: K = 6 at n_t = 100, and strong autoregression (K = 3,
+  n_t = 100), each for conditions 1, 2b and 4 only, 100 replications.
+
+A pilot with 5 replications per cell measures run time first. If the full
+run does not fit into about one night, replications are reduced for the
+extension only, and the reduced numbers are stated before the main run
+starts, not afterwards.
 
 Missingness conditions:
 
 1. none (checks the mean change alone),
-2. MCAR cells, 10% and 30%,
+2. MCAR cells: (a) 10%, (b) 30%,
 3. MCAR whole beeps, 20%,
-4. MAR: the probability that a beep is missing depends on the observed
-   value of one variable at the previous beep,
-5. blocks: runs of 3–5 consecutive missing beeps,
-6. `_beep` models: missing first beeps of days, and a missing first row.
-   Sensitivity check for Q1: refit with prior SD 2 instead of 1 for missing
-   values without an incoming transition and compare the parameter
-   estimates.
+4. MAR: variable 1 is always observed; at each beep the other variables
+   are missing together with probability `plogis(a + b * Y[t, 1])`, with
+   a and b chosen for about 25% missing beeps and a clear dependence. The
+   mechanism uses only values that are always observed, so it is MAR by
+   construction; deleting incomplete transitions is then biased,
+5. blocks: runs of 3–5 consecutive missing beeps, 20% of beeps in total,
+6. `_beep` models with days of 10 beeps (n_t / 10 days): missing first
+   beeps of days (30% of days) and a missing first row. Sensitivity check for Q1:
+   refit with prior SD 2 instead of 1 for missing values without an
+   incoming transition.
 
 Methods compared:
 
@@ -271,12 +333,22 @@ Methods compared:
   complete transitions remain on average. Such replications are counted and
   reported as failures, not dropped silently.
 
-Truth. The fitted scale differs per replicate, because each replicate is
-shifted by its own observed mean c and divided by its own observed SDs
-D (D = I with `center_only`). Exactly, the fitted parameters are
-D⁻¹ Beta D, D⁻¹ Sigma D⁻¹ and D⁻¹ (mu − c). The script back-transforms the
-posterior draws of each replicate to the generating scale
-(Beta = D Beta* D⁻¹, mu = c + D mu*) and compares them with the fixed
+Failures. A fit fails if it errors, or if any R-hat > 1.05 or bulk ESS
+< 100 for `Beta`, `Rho` or `mu`. Failure rates are reported per method and
+cell. Measures for one method use its successful replications. Comparisons
+between methods are paired and use the replications in which both
+succeeded. A cell is evaluable for a method if at least 90% of its
+replications succeed; ship criteria apply to evaluable cells only, and a
+non-evaluable cell of the new model counts as a failed criterion.
+
+Truth. The fitted scale differs per fit, because each fit is shifted by its
+own observed mean c and divided by its own observed SDs D (D = I with
+`center_only`). The deletion comparator uses fewer rows, so its c and D
+differ from those of the new model on the same replicate; the script always
+reads them from the fit (`arguments$center`, `arguments$scale`). Exactly,
+the fitted parameters are D⁻¹ Beta D, D⁻¹ Sigma D⁻¹ and D⁻¹ (mu − c). The
+script back-transforms the posterior draws of each fit to the generating
+scale (Beta = D Beta* D⁻¹, mu = c + D mu*) and compares them with the fixed
 generating values. This keeps one estimand per condition; coverage is the
 same as when transforming the truth instead, since each element is
 multiplied by a constant per replicate. The diagonal of `Beta` and `Rho` are
@@ -285,25 +357,44 @@ SDs) is only approximately right here and is not used.
 
 Measures for `Beta`, `Rho` and `mu`: bias, RMSE, 95% coverage, interval
 width, with MCSEs; for imputed values: coverage of the true deleted values.
-Also divergences, R-hat, ESS and run time. Replications: 100 per cell for
-the K = 3 conditions if run time allows, fewer for K = 6, stated in the
-output.
+Also divergences, R-hat, ESS and run time. With 200 replications, the MCSE
+of a 95% coverage rate is 1.5 percentage points (2.2 with 100).
 
-Expected results, which decide whether the change ships:
+Ship criteria, fixed before the main run. Coverage is averaged over the
+elements of a parameter type (`Beta`, `Rho`, `mu`); "MCSE" is the MCSE of
+the quantity in question.
 
-- condition 1: coverage of the new model at least as good as the old one,
-  smaller bias in autoregressive effects at n_t = 50;
-- conditions 2–6: coverage near 95%, bias no worse than deleting
-  incomplete transitions, and in the MAR condition clearly better;
-- condition 6: estimates change little between prior SD 1 and 2;
-- no increase in divergences, run time below 2× of a complete-data fit at
-  30% missingness.
+1. Coverage of the new model: averaged coverage in [0.92, 0.98] for every
+   parameter type in every evaluable cell, and no single element below
+   0.88.
+2. Condition 1: averaged coverage of the new model for `Beta` not lower than
+   the old model's by more than 2 MCSE of the paired difference.
+3. Conditions 2–6: mean absolute bias of `Beta` not larger than that of
+   deleting incomplete transitions by more than 2 MCSE of the paired
+   difference.
+4. Condition 6: across replications, the median absolute change of the
+   posterior means between prior SD 1 and 2 is below 0.1 posterior SD for
+   `Beta` and `Rho`.
+5. Share of fits with any divergent transition at most 2 percentage points
+   above the complete-data fits of the new model in the same cell; median
+   run time at 30% missing cells at most 2× that of complete-data fits.
+
+Expected, but not a ship criterion: smaller bias in the autoregressive
+effects than the old model at n_t = 50, and smaller bias than deletion in
+the MAR condition. These are reported with MCSEs.
+
+If a criterion fails, the result and the likely cause go into the report,
+and we decide whether to fix and rerun the affected cells or release
+without the change (8.); thresholds are not changed after seeing the
+results.
 
 ## 7. Tests (testthat)
 
-- index bookkeeping: `mis_t`, `mis_k`, `mis_free` for small hand-built
-  inputs, including whole missing rows at the start and end and missing
-  first beeps;
+- index bookkeeping: `mis_t`, `mis_k`, `mis_free`, `has_prev` for small
+  hand-built inputs, including whole missing rows at the start and end,
+  missing first beeps, and a day starting above `min(beep)`;
+- `has_prev` equals the old `beep[t] > min(beep)` rule for inputs without
+  warnings;
 - standardization with `NA` (`center`, `scale` from observed values);
   `mu` prior scaling with `center_only = TRUE`;
 - input errors: invalid `beep` (`NA`, wrong length, non-integer), empty
@@ -344,15 +435,45 @@ background; then review. If validation is not convincing by about
   missing data (7.).
 - Missing not at random.
 - Model-based standardized coefficients (3.).
-- Unequal time intervals beyond the existing overnight handling.
+- Unequal time intervals beyond the existing overnight handling, including
+  a helper that inserts `NA` rows for nights or for a continuous time
+  variable (10.).
 - Multilevel models.
 
 ## 10. Reference implementations
 
-Look at how `mlts` (and the DSEM literature, e.g. Asparouhov, Hamaker &
-Muthén, 2018) handle missing values and initial observations, as a design
-check. Reuse code only after checking the license; the plan above does not
-depend on it.
+Checked against `mlts` (installed version 2.0.1.9000, GPL ≥ 3; tsnet is
+GPL-3, so code reuse would be possible, but none is planned).
+`prepare_data()` and `create_missings()` work as follows:
+
+- Gaps are never handled by skipping transitions. Missed occasions are
+  inserted as `NA` rows on a regular time grid and then imputed in the
+  model. With `beep` and `days`, the grid index is
+  `(day - 1) * n_overnight_NAs + beep`, so each night becomes a fixed
+  number of `NA` rows, as in DSEM (Asparouhov, Hamaker & Muthén, 2018).
+  With a continuous `time` and `tinterval`, observations are rounded to the
+  grid and shifted if two fall into one interval.
+- Days come from an explicit `days` column; they are not inferred from
+  beep resets.
+- Leading and trailing rows with any missing value are dropped (each
+  person's series starts and ends with a complete row), and `max_NA_seq`
+  optionally drops long runs of missing rows.
+- `na.rm = TRUE` deletes incomplete rows without accounting for gaps.
+
+What this means for tsnet:
+
+- The explicit `days` column is the reason for **[Q9]**.
+- The night-as-missing-rows approach becomes possible for tsnet users once
+  missing data are supported: insert `NA` rows between days and use the
+  standard model. It models the night as several unobserved steps of the
+  same process, which is a different assumption from removing the
+  overnight transition. A helper for this is out of scope (9.), but the
+  vignette or docs can mention it.
+- mlts drops incomplete endpoint rows, whereas this plan keeps them
+  (review 1). For tsnet, keeping them is consistent with how missing values
+  at other rows without an incoming transition are treated, and it keeps
+  row indices stable. Both are defensible; the difference in results
+  should be negligible except for very short series.
 
 ## Questions for reviewers
 
@@ -376,3 +497,6 @@ final look.
   `model_weights()` and `forecast()` erroring for missing-data fits?
 - **[Q8]** `imputed_values()`, original scale by default, input row indices,
   zero rows for complete data, error for prior-only and old fits.
+- **[Q9]** Add an optional `day` argument (as `days` in mlts) that, if
+  given, defines day boundaries instead of beep resets? Default `NULL`
+  keeps the beep-reset rule.
