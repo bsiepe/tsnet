@@ -225,10 +225,8 @@ the design:
   `rmv_overnight = TRUE` is an error here ("every transition is
   overnight"); the standard models are used. A day jump of more than 1 means
   missed days.
-- What happens with detected missed occasions is **[Q10]**: warn and ask the
-  user to insert `NA` rows (as for `beep` only), or insert them
-  automatically. Proposal: insert automatically with a message whenever the
-  grid is exact (`day` only: missing days; `beep` and `day`: missing beeps
+- Detected missed occasions are inserted automatically as `NA` rows, with a
+  message, whenever the grid is exact **[Q10]** (`day` only: missing days; `beep` and `day`: missing beeps
   within a day and missing first beeps of a day, up to `min(beep)`).
   Trailing missed beeps of a day are not inserted, because the day's
   maximum beep number is unknown and, with `rmv_overnight = TRUE`, they
@@ -525,27 +523,28 @@ What this means for tsnet:
 
 ## Questions for reviewers
 
-Status after review 1: Q3, Q4, Q6 and Q8 are settled as described in the
-text; Q1 gets a sensitivity check; Q2, Q5 and Q7 are revised and open for a
-final look.
+Status: all questions are settled (Q2, Q5, Q7, Q9 and Q10 decided by the
+maintainer after review 2); Q1 gets a sensitivity check.
 
 - **[Q1]** Prior for missing values without an incoming transition:
   `normal(mu, 1)` on the standardized scale, or the stationary distribution?
   Review 1: keep `normal(mu, 1)`, check sensitivity (6.).
-- **[Q2]** Prior on `mu`: `normal(0, 1)` in observed SDs relative to the
-  observed mean, also with `center_only = TRUE`, user settable via
-  `gvar_priors()`? `priors_from_fit()` stays limited to `Beta`.
+- **[Q2]** Settled: prior on `mu` `normal(0, 1)` in observed SDs relative to
+  the observed mean, also with `center_only = TRUE`, user settable via
+  `gvar_priors()`. `priors_from_fit()` stays limited to `Beta`.
 - **[Q3]** Model-based standardized coefficients: later.
 - **[Q4]** Estimated mean as the only behavior; 0.2.0 stays installable for
   reproducing old results; NEWS states the changed estimand.
-- **[Q5]** Warn about beep jumps within a day whenever `beep` is given, also
-  with `rmv_overnight = FALSE`?
+- **[Q5]** Settled: warn about suspected dropped rows whenever `beep` is
+  given without `day`, also with `rmv_overnight = FALSE`. With `day`, the
+  missed occasions are inserted instead (Q10).
 - **[Q6]** All-missing rows at the start and end are kept.
-- **[Q7]** Complete-data `log_lik` kept and documented, with `lfo()`,
-  `model_weights()` and `forecast()` erroring for missing-data fits?
+- **[Q7]** Settled: complete-data `log_lik` kept and documented, with
+  `lfo()`, `model_weights()` and `forecast()` erroring for missing-data
+  fits; observed-data `log_lik` is a follow-up.
 - **[Q8]** `imputed_values()`, original scale by default, input row indices,
   zero rows for complete data, error for prior-only and old fits.
 - **[Q9]** Settled: optional `day` argument, usable with `beep` or alone for
   daily diaries (4., "Day argument").
-- **[Q10]** If `day` makes missed occasions unambiguous, insert them as `NA`
-  rows automatically (with a message), or only warn?
+- **[Q10]** Settled: if `day` makes missed occasions unambiguous, they are
+  inserted as `NA` rows automatically, with a message.
