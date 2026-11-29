@@ -44,6 +44,7 @@ Questions for reviewers are marked **[Q]** and collected at the end.
 - `mu` is described as the process mean only for stationary draws (2.).
 - Cost of `complete_data()` corrected to O(TK) (4.).
 - Notes on how mlts handles gaps (10.).
+- New optional `day` argument, also usable alone for daily diaries (4.).
 
 ---
 
@@ -167,8 +168,11 @@ fewer tests); version 0.2.0 stays installable for reproducing old results.
   treats the remaining rows as consecutive.
 - `beep` (currently not validated at all): if given, it must have length
   `nrow(data)` and contain positive integers without `NA`; otherwise error.
+- New optional argument `day = NULL` (after `beep`), see "Day argument"
+  below. Without `day`, day boundaries come from beep resets.
 - Day boundaries are defined once, in R: a new day starts at row t > 1 if
-  `beep[t] <= beep[t-1]`. From this, R computes the transition mask
+  `day[t] > day[t-1]`, or, without `day`, if `beep[t] <= beep[t-1]`.
+  From this, R computes the transition mask
   `has_prev[t]` (0 for t = 1 and, with `rmv_overnight = TRUE`, for the first
   row of each day; 1 otherwise). The mask is the only source of truth: the
   `_beep` models use it in the likelihood and in `log_lik`, and missing
@@ -191,10 +195,49 @@ fewer tests); version 0.2.0 stays installable for reproducing old results.
   happens today when users drop rows with missing values before fitting
   (necessary until now) and the first beep of a day was missing. This is a
   bug fix for NEWS.
-- Without a day variable, some gaps stay ambiguous: if day 1 ends at beep 6
-  and day 2 starts at beep 8 (both partly dropped), the rows look like one
-  day with a gap. The first warning catches this, but the transition is
-  kept. An optional `day` argument, as in mlts, would resolve it. **[Q9]**
+- Without `day`, some gaps stay ambiguous: if day 1 ends at beep 6 and day 2
+  starts at beep 8 (both partly dropped), the rows look like one day with a
+  gap. The first warning catches this, but the transition is kept. `day`
+  resolves it.
+
+### Day argument
+
+`day`: optional vector of length `nrow(data)` with integer day numbers (for
+example 1, 2, 3, ...; any integer-valued numbers work, gaps included). It
+must be non-decreasing without `NA`, otherwise error. Three ways to describe
+the design:
+
+| given | design | day boundaries | gap check |
+|---|---|---|---|
+| `beep` only | several beeps per day | beep resets (as now) | heuristic, see above |
+| `beep` and `day` | several beeps per day | `day` changes | exact |
+| `day` only | one observation per day (daily diary) | every row is a day | exact |
+
+- `beep` and `day`: within a day, `beep` must strictly increase (error
+  otherwise). Missed beeps are detected exactly: a beep jump of more than 1
+  within a day, or a day (not the first) starting above `min(beep)`.
+  Missing whole days do not matter with `rmv_overnight = TRUE`, since no
+  transition crosses a night. With `rmv_overnight = FALSE` the standard
+  model treats the last beep of one day and the first beep of the next
+  observed day as consecutive, as now; this is documented.
+- `day` only: `day` must strictly increase (two rows on the same day need
+  `beep`; error). Each transition goes from one day to the next, so
+  `rmv_overnight = TRUE` is an error here ("every transition is
+  overnight"); the standard models are used. A day jump of more than 1 means
+  missed days.
+- What happens with detected missed occasions is **[Q10]**: warn and ask the
+  user to insert `NA` rows (as for `beep` only), or insert them
+  automatically. Proposal: insert automatically with a message whenever the
+  grid is exact (`day` only: missing days; `beep` and `day`: missing beeps
+  within a day and missing first beeps of a day, up to `min(beep)`).
+  Trailing missed beeps of a day are not inserted, because the day's
+  maximum beep number is unknown and, with `rmv_overnight = TRUE`, they
+  carry no information. Inserted rows are marked, and `arguments$data` and
+  `imputed_values()` contain them.
+- `day` is stored in `arguments`, and `lfo.stan_gvar()` and
+  `forecast.stan_gvar()`, which rebuild the call or the Stan data, pass it
+  on. `imputed_values()` adds `day` and `beep` columns when they were
+  given.
 - Error for infinite values in observed cells, and for a column with fewer
   than 2 observed values (regular fits only, see 3.).
 
@@ -312,8 +355,9 @@ Missingness conditions:
    mechanism uses only values that are always observed, so it is MAR by
    construction; deleting incomplete transitions is then biased,
 5. blocks: runs of 3–5 consecutive missing beeps, 20% of beeps in total,
-6. `_beep` models with days of 10 beeps (n_t / 10 days): missing first
-   beeps of days (30% of days) and a missing first row. Sensitivity check for Q1:
+6. `_beep` models with days of 10 beeps (n_t / 10 days), given as `beep`
+   and `day`: missing first beeps of days (30% of days) and a missing first
+   row. Sensitivity check for Q1:
    refit with prior SD 2 instead of 1 for missing values without an
    incoming transition.
 
@@ -395,6 +439,10 @@ results.
   missing first beeps, and a day starting above `min(beep)`;
 - `has_prev` equals the old `beep[t] > min(beep)` rule for inputs without
   warnings;
+- `day`: the three designs of the table in 4., invalid `day` (decreasing,
+  `NA`, duplicates without `beep`, beeps not increasing within a day),
+  `rmv_overnight = TRUE` with `day` only, detection (and, depending on
+  Q10, insertion) of missed beeps and days;
 - standardization with `NA` (`center`, `scale` from observed values);
   `mu` prior scaling with `center_only = TRUE`;
 - input errors: invalid `beep` (`NA`, wrong length, non-integer), empty
@@ -413,7 +461,7 @@ results.
 
 1. Stan: add `mu`, `complete_data()` and priors to all four models;
    regenerate `stanExports` once (separate commit, as before).
-2. R: input checks (`beep`, infinite values, regular fits only),
+2. R: input checks (`beep`, `day`, infinite values, regular fits only),
    transformation with `NA`, index computation, new data fields in
    `stan_gvar()` and `forecast.stan_gvar()`, errors in `lfo.stan_gvar()`
    and `forecast()` for missing-data and old fits.
@@ -497,6 +545,7 @@ final look.
   `model_weights()` and `forecast()` erroring for missing-data fits?
 - **[Q8]** `imputed_values()`, original scale by default, input row indices,
   zero rows for complete data, error for prior-only and old fits.
-- **[Q9]** Add an optional `day` argument (as `days` in mlts) that, if
-  given, defines day boundaries instead of beep resets? Default `NULL`
-  keeps the beep-reset rule.
+- **[Q9]** Settled: optional `day` argument, usable with `beep` or alone for
+  daily diaries (4., "Day argument").
+- **[Q10]** If `day` makes missed occasions unambiguous, insert them as `NA`
+  rows automatically (with a message), or only warn?
