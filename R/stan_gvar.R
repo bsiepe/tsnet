@@ -16,9 +16,11 @@
 #'   example data \code{\link{ts_data}} for the correct format.
 #' @param beep A vector of beeps with length of \code{nrow(data)}. The beep indicator
 #'   can be used to remove overnight effects from the last beep of a day to the
-#'   first beep of the next day. This should be a vector of positive integers.
-#'   If left empty, the function will assume that there are no overnight
-#'   effects to remove.
+#'   first beep of the next day. This should be a vector of positive integers
+#'   that increases within each day. Without \code{day}, a new day starts
+#'   wherever the beep number does not increase. If left empty, the function
+#'   will assume that there are no overnight effects to remove. See Details
+#'   for gaps in the beep numbers.
 #' @param priors A list of prior distributions for the model parameters. This
 #'   should be a named list, with names corresponding to the parameter names and
 #'   values corresponding to the prior distributions. The following priors can
@@ -39,7 +41,8 @@
 #' @param rmv_overnight A logical indicating whether to remove overnight
 #'   effects. Default is \code{FALSE}. If `TRUE`, the function will remove overnight
 #'   effects from the last beep of a day to the first beep of the next day.
-#'   This requires the \code{beep} argument to be specified.
+#'   This requires the \code{beep} argument to be specified. Days are
+#'   defined by \code{day} if given, and otherwise by \code{beep}.
 #' @param iter_sampling An integer specifying the number of iterations for the
 #'   sampling method. Default is \code{500}.
 #' @param iter_warmup An integer specifying the number of warmup iterations for
@@ -71,6 +74,12 @@
 #'   priors (e.g., with \code{\link{posterior_plot}}) and, together with
 #'   \code{\link{simulate.tsnet_fit}}, for prior predictive simulation. Only
 #'   available for \code{method = "sampling"} and \code{ahead = 0}.
+#' @param day An optional vector of integer day numbers with length of
+#'   \code{nrow(data)}, sorted in time. Together with \code{beep}, it defines
+#'   where a new day starts, which is unambiguous even if beeps at the end or
+#'   start of a day are missing. Without \code{beep}, each row is one day
+#'   (e.g., a daily diary), and \code{rmv_overnight} has to be \code{FALSE}.
+#'   Default: \code{NULL}.
 #'
 #' @details \bold{General Information}
 #'
@@ -100,6 +109,17 @@
 #'   explained in more detail in Siepe, Kloft & Heck (2023)
 #'   <doi:10.31234/osf.io/uwfjc>.
 #'
+#'   \bold{Time Structure}
+#'
+#'   Consecutive rows of \code{data} are treated as consecutive time points.
+#'   If rows of missed beeps or days were dropped, the rows around the gap
+#'   are nevertheless treated as one time step apart. If \code{beep} or
+#'   \code{day} suggest such gaps, a warning is given: if the beep number
+#'   increases by more than 1 within a day, if a day other than the first
+#'   starts above the smallest beep number, or, without \code{beep}, if
+#'   \code{day} increases by more than 1. The warnings can be ignored if the
+#'   beep numbers skip on purpose. With \code{rmv_overnight = TRUE}, the
+#'   transitions into the first row of each day are not modeled.
 #'
 #'   \bold{Prior Setup}
 #'
@@ -202,7 +222,7 @@
 #' @return A \code{tsnet_fit} object in list format. The object contains the
 #'  following elements:
 #'  \item{fit}{A stanfit object containing the fitted model.}
-#'  \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits).}
+#'  \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day).}
 #'
 #' @importFrom rstan sampling vb
 #' @importFrom utils modifyList
