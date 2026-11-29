@@ -206,9 +206,12 @@ lfo.stan_gvar <- function(x,
   args <- x$arguments$fn_args
   # the refit uses the first rows of the data
   rows <- seq_len(nrow(data))
+  # fits from 0.2.0 or earlier only store the call
+  beep <- x$arguments$beep
+  if (is.null(beep)) beep <- eval(args$beep)
 
   fit <- stan_gvar(data,
-                   beep = x$arguments$beep[rows],
+                   beep = beep[rows],
                    day = x$arguments$day[rows],
                    priors = x$args$priors,
                    method = args$method,

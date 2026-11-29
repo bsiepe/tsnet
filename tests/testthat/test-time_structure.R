@@ -15,6 +15,8 @@ test_that(".time_structure finds day boundaries from beep resets", {
   # the first day may start at any beep
   expect_silent(res <- .time_structure(c(3, 4, 1, 2, 3), NULL, 5, TRUE))
   expect_equal(res, c(0, 1, 0, 1, 1))
+  # beep numbers may start at 0
+  expect_equal(.time_structure(rep(0:2, 2), NULL, 6, TRUE), c(0, 1, 1, 0, 1, 1))
 })
 
 test_that(".time_structure matches the old rule for regular beeps", {
@@ -34,22 +36,30 @@ test_that(".time_structure uses day for day boundaries", {
   expect_equal(res, c(0, 1, 1, 0, 1, 0, 1))
 
   # a day that ends early followed by one that starts late is unambiguous
-  beep <- c(1, 2, 3, 5, 6)
-  day <- c(1, 1, 2, 2, 2)
+  # (day 3 shows that beep numbers restart per day)
+  beep <- c(1, 2, 3, 5, 6, 1, 2)
+  day <- c(1, 1, 2, 2, 2, 3, 3)
   expect_warning(
     expect_warning(
-      res <- .time_structure(beep, day, 5, TRUE),
+      res <- .time_structure(beep, day, 7, TRUE),
       "increases by more than 1 at row\\(s\\) 4"
     ),
     "row\\(s\\) 3 start above"
   )
-  expect_equal(res, c(0, 1, 0, 1, 1))
+  expect_equal(res, c(0, 1, 0, 1, 1, 0, 1))
+  beep <- beep[1:5]
   # without day, this looks like one day with a gap
   expect_warning(
     res <- .time_structure(beep, NULL, 5, TRUE),
     "at row\\(s\\) 4"
   )
   expect_equal(res, c(0, 1, 1, 1, 1))
+
+  # beep numbers running on across days are not late day starts
+  expect_silent(
+    res <- .time_structure(1:9, rep(1:3, each = 3), 9, TRUE)
+  )
+  expect_equal(res, rep(c(0, 1, 1), 3))
 })
 
 test_that(".time_structure supports one observation per day", {
@@ -85,7 +95,6 @@ test_that(".time_structure validates its input", {
   expect_error(.time_structure(c(1, NA, 3), NULL, 3, TRUE), "without missing")
   expect_error(.time_structure(c(1, 2.5, 3), NULL, 3, TRUE), "integers")
   expect_error(.time_structure(c("1", "2"), NULL, 2, TRUE), "integers")
-  expect_error(.time_structure(c(0, 1, 2), NULL, 3, TRUE), "positive")
   expect_error(.time_structure(NULL, c(2, 1, 3), 3, FALSE), "non-decreasing")
   expect_error(
     .time_structure(c(1, 1, 2), c(1, 1, 1), 3, TRUE),

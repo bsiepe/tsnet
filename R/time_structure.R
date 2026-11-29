@@ -4,9 +4,6 @@
 .time_structure <- function(beep, day, n_t, rmv_overnight) {
   if (!is.null(beep)) {
     .check_time_index(beep, n_t, "beep")
-    if (any(beep < 1)) {
-      stop("'beep' must contain positive integers.")
-    }
   }
   if (!is.null(day)) {
     .check_time_index(day, n_t, "day")
@@ -70,6 +67,10 @@
     late_start <- new_day & beep > min(beep)
     # the first day may start at any beep
     late_start[1] <- FALSE
+    # with day, beep numbers may run on across days instead of restarting
+    if (!is.null(day) && !any(new_day[-1] & diff(beep) <= 0)) {
+      late_start[] <- FALSE
+    }
     if (any(jump)) {
       warning(
         "Within a day, 'beep' increases by more than 1 at row(s) ",
