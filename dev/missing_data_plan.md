@@ -457,25 +457,81 @@ results.
   prior-only and old fits;
 - old fit objects without `mu` still work in `simulate()`.
 
-## 8. Implementation steps
+## 8. Implementation: pull requests and review
 
-1. Stan: add `mu`, `complete_data()` and priors to all four models;
-   regenerate `stanExports` once (separate commit, as before).
-2. R: input checks (`beep`, `day`, infinite values, regular fits only),
-   transformation with `NA`, index computation, new data fields in
-   `stan_gvar()` and `forecast.stan_gvar()`, errors in `lfo.stan_gvar()`
-   and `forecast()` for missing-data and old fits.
-3. Priors: `prior_Mu_loc`, `prior_Mu_scale` in `gvar_priors()` and docs.
-4. Output: `arguments$missing`, `imputed_values()`, `print()`,
-   `simulate()` with `mu`.
-5. Tests, roxygen docs, NEWS (default change for the mean).
-6. Validation script and report; decide on shipping based on 6.
-7. R CMD check, draft PR, review.
+### Principles
 
-Rough schedule: steps 1–5 within a day of work, one Stan compile (about
-15 minutes) plus possible fixes; validation runs a few hours in the
-background; then review. If validation is not convincing by about
-12 December, release 0.3.0 without these changes or submit in early January.
+- Each PR does one thing and can be reviewed on its own. `main` stays
+  releasable after every merge, so the fallback on 12 December is "release
+  what is merged".
+- At most about 500 changed lines per PR, not counting generated Stan code.
+  For comparison, PR #3 changed 5,165 lines: 1,074 in generated
+  `stanExports_*.h`, 1,285 in dev scripts, output and notes, about 600 in
+  tests and 800 in R code.
+- Generated `src/stanExports_*` files are marked `linguist-generated` in
+  `.gitattributes`, so GitHub collapses them in the diff. They are still
+  regenerated in a separate commit.
+- Validation scripts and their output get their own PRs, separate from
+  package code.
+- Commits stay small and each can be reviewed alone; the PR description
+  lists them in order.
+- A PR that changes results is merged only after its validation passes the
+  ship criteria (6.). Meanwhile, the next PR may be built on top of it, but
+  at most two PRs are open at a time.
+
+### Sequence
+
+| PR | Content | Stan | Size (approx.) |
+|---|---|---|---|
+| 1 | This plan, `.gitattributes` | – | plan only |
+| 2 | Time structure: `beep` checks, `day` argument, `has_prev` mask, gap warnings; `_beep` models use the mask (bug fix, NEWS) | small | 300 |
+| 3 | Estimated mean: `mu` in all four models, `prior_Mu_loc`/`prior_Mu_scale` in `gvar_priors()`, shift and scale with `na.rm`, `simulate()` with `mu`, NEWS | yes | 400 |
+| 4 | Validation of the mean (condition 1, criteria 1–2): script and short report | – | dev only |
+| 5 | Missing data core: `Y_mis`, `complete_data()`, input checks, prior-only path, errors for `ahead`, `lfo()`, `forecast()`, `arguments$missing`, `print()` | yes | 500 |
+| 6 | `imputed_values()` and automatic insertion of missed occasions with `day` | – | 300 |
+| 7 | Validation of missing data (conditions 2–6): pilot, main run, report | – | dev only |
+| 8 | Release preparation for 0.3.0: version, NEWS, CRAN checks | – | small |
+
+PR 3 is merged after PR 4 passes, PR 5 after PR 7 passes. PR 2 and PR 6 do
+not change results for complete data without gaps and only need tests.
+If PR 7 fails, PRs 5 and 6 stay open and 0.3.0 ships with PRs 2–4.
+
+### Review loop for each PR
+
+1. Implement in small commits on a branch from `main` (or from the open PR
+   it builds on). Run the tests of the changed files, then the full test
+   suite; for PRs with Stan or roxygen changes also `R CMD check` in the
+   background. The PR description says exactly what ran and with which
+   result.
+2. Claude review before pushing: `/code-review` at high effort on the
+   branch diff, in fresh subagents that have not seen the implementation.
+   Confirmed findings are fixed in separate commits.
+3. Push and open a draft PR. Request a review by GitHub Copilot, a
+   different model that sees only the diff:
+   `gh pr edit <n> --add-reviewer "@copilot"`.
+4. Triage the Copilot comments: fix, or reply with the reason for not
+   fixing.
+5. Maintainer review. The PR description has a "How to review" section:
+   the files in reading order, the few points that need a human decision,
+   and what can be skimmed. For PRs 3 and 5 (the statistical core), an
+   additional review by the maintainer's own AI in VS Code, as for this
+   plan.
+6. The maintainer marks the PR ready and merges.
+
+### Schedule
+
+| Dates | Work |
+|---|---|
+| 30 Nov – 1 Dec | PRs 1 and 2 |
+| 2 – 4 Dec | PR 3, validation PR 4 overnight |
+| 4 – 7 Dec | PR 5 |
+| 7 – 11 Dec | PR 6, validation PR 7 (pilot, then overnight main run) |
+| 12 Dec | decision on shipping missing data |
+| 13 – 18 Dec | PR 8, win-builder, CRAN submission |
+
+The bottleneck is review time: about six maintainer reviews in two weeks.
+If the missing-data validation is not convincing by 12 December, 0.3.0
+ships without PRs 5 and 6, or the submission moves to early January.
 
 ## 9. Out of scope
 
