@@ -204,9 +204,12 @@ lfo.stan_gvar <- function(x,
 .refit <- function(x, data) {
 
   args <- x$arguments$fn_args
+  # the refit uses the first rows of the data
+  rows <- seq_len(nrow(data))
 
   fit <- stan_gvar(data,
-                   beep = args$beep,
+                   beep = x$arguments$beep[rows],
+                   day = x$arguments$day[rows],
                    priors = x$args$priors,
                    method = args$method,
                    cov_prior = args$cov_prior,

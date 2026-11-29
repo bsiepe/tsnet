@@ -235,7 +235,8 @@ stan_gvar <- function(data,
                       return_all = TRUE,
                       ahead = 0,
                       ...,
-                      prior_only = FALSE) {
+                      prior_only = FALSE,
+                      day = NULL) {
   if (!is.logical(prior_only) || length(prior_only) != 1 ||
     is.na(prior_only)) {
     stop("'prior_only' must be either TRUE or FALSE.")
@@ -266,6 +267,7 @@ stan_gvar <- function(data,
   K <- ncol(data)
   n_t <- nrow(data)
   cnames <- colnames(data)
+  has_prev <- .time_structure(beep, day, n_t, rmv_overnight)
 
   # Store arguments
   mc <- match.call()
@@ -275,9 +277,7 @@ stan_gvar <- function(data,
     if (!is.null(default)) mc[[arg]] <- default, missing_args, fl[missing_args])
   all_args <- c(as.list(mc), missing_args)
 
-  if (is.null(beep)) {
-    beep <- seq(1, n_t)
-  }
+  stan_beep <- if (is.null(beep)) seq(1, n_t) else beep
 
   # Initialize priors with default values
   default_priors <- .default_priors(K)
@@ -327,7 +327,9 @@ stan_gvar <- function(data,
       K = K,
       "T" = n_t,
       Y = as.matrix(Y),
-      beep = beep,
+      beep = stan_beep,
+      # only used by the _beep models
+      has_prev = has_prev,
       prior_Rho_loc = priors$prior_Rho_loc,
       prior_Rho_scale = priors$prior_Rho_scale,
       prior_Beta_loc = priors$prior_Beta_loc,
@@ -353,7 +355,9 @@ stan_gvar <- function(data,
       K = K,
       "T" = n_t,
       Y = as.matrix(Y),
-      beep = beep,
+      beep = stan_beep,
+      # only used by the _beep models
+      has_prev = has_prev,
       prior_Beta_loc = priors$prior_Beta_loc,
       prior_Beta_scale = priors$prior_Beta_scale,
       prior_S = priors$prior_S,
@@ -411,7 +415,10 @@ stan_gvar <- function(data,
                  fn_args = all_args,
                  prior_only = prior_only,
                  center = data_center,
-                 scale = data_scale
+                 scale = data_scale,
+                 beep = beep,
+                 day = day,
+                 has_prev = has_prev
                  )
     if(isTRUE(return_all)){
       args$data <- stan_data$Y

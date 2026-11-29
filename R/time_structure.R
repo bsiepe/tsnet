@@ -107,3 +107,18 @@
   }
   out
 }
+
+# fits from tsnet 0.2.0 or earlier do not store has_prev; their _beep models
+# skipped transitions into the smallest beep number
+.fit_has_prev <- function(fit) {
+  if (!is.null(fit$arguments$has_prev)) {
+    return(fit$arguments$has_prev)
+  }
+  beep <- eval(fit$arguments$fn_args$beep)
+  if (is.null(beep)) {
+    beep <- seq_len(fit$arguments$n_t)
+  }
+  has_prev <- as.integer(beep > min(beep))
+  has_prev[1] <- 0L
+  has_prev
+}

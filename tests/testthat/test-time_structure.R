@@ -92,3 +92,15 @@ test_that(".time_structure validates its input", {
     "increase within each day"
   )
 })
+
+test_that(".fit_has_prev falls back to the old rule for old fits", {
+  new_fit <- list(arguments = list(has_prev = c(0L, 1L, 0L)))
+  expect_equal(.fit_has_prev(new_fit), c(0L, 1L, 0L))
+
+  old_fit <- list(arguments = list(
+    n_t = 5, fn_args = list(beep = c(2, 3, 1, 2, 3))
+  ))
+  expect_equal(.fit_has_prev(old_fit), c(0L, 1L, 0L, 1L, 1L))
+  old_fit$arguments$fn_args$beep <- NULL
+  expect_equal(.fit_has_prev(old_fit), c(0L, 1L, 1L, 1L, 1L))
+})
