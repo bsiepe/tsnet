@@ -178,7 +178,9 @@ fewer tests); version 0.2.0 stays installable for reproducing old results.
   `_beep` models use it in the likelihood and in `log_lik`, and missing
   values at rows with `has_prev = 0` get the initial-value prior. The
   standard models skip only t = 1, as now.
-- Two warnings when `beep` is given (also with `rmv_overnight = FALSE`,
+- Two warnings when `beep` is given without `day` (with `day`, missed
+  occasions are inserted instead, see "Day argument"; the warnings apply
+  also with `rmv_overnight = FALSE`,
   where the standard models would treat the rows around a gap as
   consecutive): **[Q5]**
   - within a day, the beep number increases by more than 1;
