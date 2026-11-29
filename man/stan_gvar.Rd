@@ -31,8 +31,8 @@ example data \code{\link{ts_data}} for the correct format.}
 
 \item{beep}{A vector of beeps with length of \code{nrow(data)}. The beep indicator
 can be used to remove overnight effects from the last beep of a day to the
-first beep of the next day. This should be a vector of positive integers
-that increases within each day. Without \code{day}, a new day starts
+first beep of the next day. This should be a vector of integers that
+increases within each day. Without \code{day}, a new day starts
 wherever the beep number does not increase. If left empty, the function
 will assume that there are no overnight effects to remove. See Details
 for gaps in the beep numbers.}
