@@ -336,7 +336,7 @@ stan_gvar <- function(data,
       prior_Beta_scale = priors$prior_Beta_scale,
       prior_Eta = priors$prior_Eta,
       ahead = ahead,
-      Y_future = matrix(rep(0, K), ncol = K),
+      Y_future = matrix(0, nrow = ahead, ncol = K),
       compute_log_lik = compute_log_lik,
       prior_only = as.integer(prior_only)
     )
@@ -363,7 +363,7 @@ stan_gvar <- function(data,
       prior_S = priors$prior_S,
       prior_delta = prior_delta,
       ahead = ahead,
-      Y_future = matrix(rep(0, K), ncol = K),
+      Y_future = matrix(0, nrow = ahead, ncol = K),
       compute_log_lik = compute_log_lik,
       prior_only = as.integer(prior_only)
     )

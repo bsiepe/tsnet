@@ -77,6 +77,8 @@ test_that("rmv_overnight and beep work for both priors",{
   )
 
   expect_s4_class(result$stan_fit, "stanfit")
+  # rstan returns an empty fit if sampling cannot start
+  expect_equal(result$stan_fit@mode, 0L)
 
   expect_no_error(
     result <- suppressWarnings(stan_gvar(example_data,
@@ -87,6 +89,7 @@ test_that("rmv_overnight and beep work for both priors",{
     )
 
   expect_s4_class(result$stan_fit, "stanfit")
+  expect_equal(result$stan_fit@mode, 0L)
 })
 
 test_that("the _beep models skip the transitions marked in R", {
@@ -106,9 +109,11 @@ test_that("the _beep models skip the transitions marked in R", {
     expect_equal(which(fit$arguments$has_prev == 0), skipped)
     expect_equal(fit$arguments$day, day)
 
+    expect_equal(fit$stan_fit@mode, 0L)
     log_lik <- rstan::extract(fit$stan_fit, "log_lik")$log_lik
     # VAR_LKJ_beep stores the transition into t at t, VAR_wishart_beep at t - 1
     if (cov_prior == "IW") log_lik <- cbind(0, log_lik)
+    expect_equal(dim(log_lik), c(50, 40))
     expect_true(all(log_lik[, skipped] == 0))
     expect_true(all(log_lik[, -skipped] != 0))
   }
