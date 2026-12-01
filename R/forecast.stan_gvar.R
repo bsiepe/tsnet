@@ -116,6 +116,13 @@ forecast.stan_gvar <- function(fitobj,
   ## Compute Forecasts
   # Looping over all specified models
   forecast_obj <- lapply(fitobj, function(m){
+    # the forecasts use draws of mu, which fits from 0.2.0 or earlier lack
+    if (!"mu" %in% m$stan_fit@model_pars) {
+      stop(
+        "This fit was created with an older version of tsnet and has no ",
+        "draws of the process means. Refit the model to compute forecasts."
+      )
+    }
 
     args <- m$arguments$fn_args
     prior_delta <- (1 / m$arguments$priors$prior_Rho_marginal) - 1
@@ -127,6 +134,8 @@ forecast.stan_gvar <- function(fitobj,
                     has_prev = .fit_has_prev(m),
                     prior_Beta_loc = m$arguments$priors$prior_Beta_loc,
                     prior_Beta_scale = m$arguments$priors$prior_Beta_scale,
+                    prior_Mu_loc = m$arguments$priors$prior_Mu_loc,
+                    prior_Mu_scale = m$arguments$priors$prior_Mu_scale,
                     prior_Rho_loc = m$arguments$priors$prior_Rho_loc,
                     prior_Rho_scale = m$arguments$priors$prior_Rho_scale,
                     prior_Eta = m$arguments$priors$prior_Eta,
