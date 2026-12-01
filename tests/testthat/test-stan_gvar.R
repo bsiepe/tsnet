@@ -120,6 +120,32 @@ test_that("the _beep models skip the transitions marked in R", {
 })
 
 
+test_that("the prior on mu is in observed SDs, also with center_only", {
+  data(ts_data)
+  example_data <- ts_data[1:100, 1:3]
+  # in raw units, a prior SD of 1 would fix mu of this variable near 0
+  example_data[, 1] <- 100 * example_data[, 1]
+  sd_1 <- sd(example_data[, 1])
+
+  for (center_only in c(FALSE, TRUE)) {
+    fit <- suppressWarnings(stan_gvar(example_data,
+      center_only = center_only,
+      n_chains = 1, iter_warmup = 200, iter_sampling = 200, refresh = 0,
+      seed = 1
+    ))
+    expect_equal(fit$stan_fit@mode, 0L)
+    mu_draws <- rstan::extract(fit$stan_fit, "mu")$mu
+    expect_equal(dim(mu_draws), c(200, 3))
+    # the data are shifted by the observed means, so mu is close to 0
+    unit <- if (center_only) sd_1 else 1
+    expect_lt(abs(mean(mu_draws[, 1])), 0.5 * unit)
+    # posterior SD of a mean of 100 autocorrelated values, about 0.1 to
+    # 0.2 observed SDs
+    expect_gt(sd(mu_draws[, 1]), 0.05 * unit)
+    expect_lt(sd(mu_draws[, 1]), 0.5 * unit)
+  }
+})
+
 test_that("stan_gvar accepts custom priors",{
   data(ts_data)
   example_data <- ts_data[1:100,1:3]
