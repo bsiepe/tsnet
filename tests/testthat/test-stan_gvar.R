@@ -146,6 +146,21 @@ test_that("the prior on mu is in observed SDs, also with center_only", {
   }
 })
 
+test_that("stan_gvar rejects invalid priors and constant variables", {
+  data(ts_data)
+  example_data <- ts_data[1:50, 1:3]
+  expect_error(
+    stan_gvar(example_data, priors = list(prior_Mu_loc = c(1, 2))),
+    "vector of length 3"
+  )
+  expect_error(
+    stan_gvar(example_data, priors = list(prior_Rho_marginal = 0.7)),
+    "at most 0.5"
+  )
+  example_data[, 2] <- 1
+  expect_error(stan_gvar(example_data, center_only = TRUE), "column(s): 2", fixed = TRUE)
+})
+
 test_that("stan_gvar accepts custom priors",{
   data(ts_data)
   example_data <- ts_data[1:100,1:3]

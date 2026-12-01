@@ -62,7 +62,8 @@ test_that("simulate.tsnet_fit uses the drawn process means", {
   draws$mu <- matrix(rep(c(5, -2, 0), each = 10), nrow = 10)
   mock_draws(draws)
   set.seed(1)
-  sims <- simulate(fake_fit(), nsim = 2, n_t = 5000,
+  # all ten draws, so that some are stationary
+  sims <- simulate(fake_fit(), nsim = 10, n_t = 5000,
     nonstationary = "keep_flagged"
   )
 

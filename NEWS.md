@@ -62,6 +62,8 @@
 * New priors `prior_Mu_loc` (default 0) and `prior_Mu_scale` (default 1) for
   the process means, given in observed standard deviations of each
   variable around its observed mean, also with `center_only = TRUE`.
+* `stan_gvar()` now checks the `priors` like `gvar_priors()` does, and stops
+  with an error for constant variables.
 * `simulate()` for `tsnet_fit` objects simulates around the drawn process
   means.
 

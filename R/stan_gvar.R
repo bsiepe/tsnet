@@ -286,6 +286,16 @@ stan_gvar <- function(data,
   if (prior_only && method == "variational") {
     stop("'prior_only = TRUE' is only available for method = \"sampling\".")
   }
+  # non-numeric data fail later with their own error
+  if (!prior_only && is.numeric(as.matrix(data))) {
+    constant <- which(apply(data, MARGIN = 2, stats::sd) == 0)
+    if (length(constant) > 0) {
+      stop(
+        "Each variable must vary over time. Constant column(s): ",
+        paste(constant, collapse = ", "), "."
+      )
+    }
+  }
 
   # the prior on mu is given in observed SDs. sd_in_model_units converts it to
   # the units of the model data, which differ only with center_only
@@ -341,6 +351,7 @@ stan_gvar <- function(data,
       )
     }
     priors <- modifyList(default_priors, priors)
+    .check_priors(priors, K)
   } else {
     priors <- default_priors
   }
