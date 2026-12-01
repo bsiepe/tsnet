@@ -57,6 +57,29 @@ test_that("simulate.tsnet_fit simulates one data set per draw", {
   )
 })
 
+test_that("simulate.tsnet_fit uses the drawn process means", {
+  draws <- fake_draws()
+  draws$mu <- matrix(rep(c(5, -2, 0), each = 10), nrow = 10)
+  mock_draws(draws)
+  set.seed(1)
+  sims <- simulate(fake_fit(), nsim = 2, n_t = 5000,
+    nonstationary = "keep_flagged"
+  )
+
+  for (sim in sims) {
+    expect_equal(attr(sim, "truth")$mu, c(5, -2, 0))
+  }
+  stationary <- attr(sims, "draws")$stationary
+  sim <- sims[[which(stationary)[1]]]
+  expect_lt(max(abs(colMeans(sim) - c(5, -2, 0))), 0.15)
+})
+
+test_that("simulate.tsnet_fit uses means of zero for fits without mu", {
+  mock_draws()
+  sims <- suppressMessages(simulate(fake_fit(), nsim = 1))
+  expect_equal(attr(sims[[1]], "truth")$mu, c(0, 0, 0))
+})
+
 test_that("simulate.tsnet_fit follows the seed conventions of simulate", {
   mock_draws()
   set.seed(10)
