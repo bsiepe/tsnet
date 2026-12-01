@@ -1,10 +1,12 @@
 test_that("gvar_priors returns the defaults of stan_gvar", {
   K <- 4
   # defaults as hard-coded in stan_gvar() up to version 0.2.0, except for
-  # prior_Rho_scale, which was sqrt(0.5)
+  # prior_Rho_scale, which was sqrt(0.5), and the priors on mu, which are new
   expected <- list(
     prior_Beta_loc = matrix(rep(0, K * K), nrow = K, ncol = K),
     prior_Beta_scale = matrix(rep(0.5, K * K), nrow = K, ncol = K),
+    prior_Mu_loc = rep(0, K),
+    prior_Mu_scale = rep(1, K),
     prior_Rho_loc = matrix(rep(0.5, K * K), nrow = K, ncol = K),
     prior_Rho_scale = matrix(rep(2, K * K), nrow = K, ncol = K),
     prior_Rho_marginal = 0.25,
@@ -30,6 +32,8 @@ test_that("gvar_priors rejects invalid input", {
   expect_error(gvar_priors(3, prior_Beta_loc = diag(2)), "3 x 3")
   expect_error(gvar_priors(3, prior_Beta_scale = -diag(3)), "negative")
   expect_error(gvar_priors(3, prior_Beta_loc = diag(Inf, 3)), "finite")
+  expect_error(gvar_priors(3, prior_Mu_loc = 0), "vector of length 3")
+  expect_error(gvar_priors(3, prior_Mu_scale = c(1, 0, 1)), "positive")
   expect_error(gvar_priors(3, prior_Rho_loc = diag(3)), "between 0 and 1")
   expect_error(gvar_priors(3, prior_Rho_scale = matrix(0, 3, 3)), "positive")
   expect_error(gvar_priors(3, prior_Rho_marginal = 0.6), "at most 0.5")
