@@ -5,6 +5,7 @@ data {
   int<lower=0> K; // number of predictors
   int<lower=0> T; // number of time points
   array[T] int beep; // beep number
+  array[T] int<lower=0, upper=1> has_prev; // 0: transition into t not modeled
   array[T] vector[K] Y; // responses
   // Priors
   matrix[K,K] prior_Beta_loc; // locations for priors on Beta matrix
@@ -81,7 +82,7 @@ model {
     // Cholesky decomposition of the covariance matrix
     matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
     for(t in 2:T){
-      if(beep[t] > first_beep){
+      if(has_prev[t] == 1){
         vector[K] mu = Beta * Y[t-1,];
         target += multi_normal_cholesky_lpdf(Y[t,] | mu, Sigma_chol);
       }
@@ -101,7 +102,7 @@ generated quantities {
   // Cholesky decomposition of the covariance matrix
   matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
   for (t in 2:T) {
-    if (beep[t] > first_beep) {
+    if (has_prev[t] == 1) {
       vector[K] mu = Beta * Y[t-1,];
       // use t here meaning that ll of timepoint two is stored in log_lik[2]
       log_lik[t] = multi_normal_cholesky_lpdf(Y[t, ] | mu, Sigma_chol);

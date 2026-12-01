@@ -16,9 +16,11 @@
 #'   example data \code{\link{ts_data}} for the correct format.
 #' @param beep A vector of beeps with length of \code{nrow(data)}. The beep indicator
 #'   can be used to remove overnight effects from the last beep of a day to the
-#'   first beep of the next day. This should be a vector of positive integers.
-#'   If left empty, the function will assume that there are no overnight
-#'   effects to remove.
+#'   first beep of the next day. This should be a vector of integers that
+#'   increases within each day. Without \code{day}, a new day starts
+#'   wherever the beep number does not increase. If left empty, the function
+#'   will assume that there are no overnight effects to remove. See Details
+#'   for gaps in the beep numbers.
 #' @param priors A list of prior distributions for the model parameters. This
 #'   should be a named list, with names corresponding to the parameter names and
 #'   values corresponding to the prior distributions. The following priors can
@@ -39,7 +41,8 @@
 #' @param rmv_overnight A logical indicating whether to remove overnight
 #'   effects. Default is \code{FALSE}. If `TRUE`, the function will remove overnight
 #'   effects from the last beep of a day to the first beep of the next day.
-#'   This requires the \code{beep} argument to be specified.
+#'   This requires the \code{beep} argument to be specified. Days are
+#'   defined by \code{day} if given, and otherwise by \code{beep}.
 #' @param iter_sampling An integer specifying the number of iterations for the
 #'   sampling method. Default is \code{500}.
 #' @param iter_warmup An integer specifying the number of warmup iterations for
@@ -71,6 +74,12 @@
 #'   priors (e.g., with \code{\link{posterior_plot}}) and, together with
 #'   \code{\link{simulate.tsnet_fit}}, for prior predictive simulation. Only
 #'   available for \code{method = "sampling"} and \code{ahead = 0}.
+#' @param day An optional vector of integer day numbers with length of
+#'   \code{nrow(data)}, sorted in time. Together with \code{beep}, it defines
+#'   where a new day starts, which is unambiguous even if beeps at the end or
+#'   start of a day are missing. Without \code{beep}, each row is one day
+#'   (e.g., a daily diary), and \code{rmv_overnight} has to be \code{FALSE}.
+#'   Default: \code{NULL}.
 #'
 #' @details \bold{General Information}
 #'
@@ -100,6 +109,17 @@
 #'   explained in more detail in Siepe, Kloft & Heck (2023)
 #'   <doi:10.31234/osf.io/uwfjc>.
 #'
+#'   \bold{Time Structure}
+#'
+#'   Consecutive rows of \code{data} are treated as consecutive time points.
+#'   If rows of missed beeps or days were dropped, the rows around the gap
+#'   are nevertheless treated as one time step apart. If \code{beep} or
+#'   \code{day} suggest such gaps, a warning is given: if the beep number
+#'   increases by more than 1 within a day, if a day other than the first
+#'   starts above the smallest beep number, or, without \code{beep}, if
+#'   \code{day} increases by more than 1. The warnings can be ignored if the
+#'   beep numbers skip on purpose. With \code{rmv_overnight = TRUE}, the
+#'   transitions into the first row of each day are not modeled.
 #'
 #'   \bold{Prior Setup}
 #'
@@ -202,7 +222,7 @@
 #' @return A \code{tsnet_fit} object in list format. The object contains the
 #'  following elements:
 #'  \item{fit}{A stanfit object containing the fitted model.}
-#'  \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits).}
+#'  \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day).}
 #'
 #' @importFrom rstan sampling vb
 #' @importFrom utils modifyList
@@ -235,7 +255,8 @@ stan_gvar <- function(data,
                       return_all = TRUE,
                       ahead = 0,
                       ...,
-                      prior_only = FALSE) {
+                      prior_only = FALSE,
+                      day = NULL) {
   if (!is.logical(prior_only) || length(prior_only) != 1 ||
     is.na(prior_only)) {
     stop("'prior_only' must be either TRUE or FALSE.")
@@ -266,6 +287,7 @@ stan_gvar <- function(data,
   K <- ncol(data)
   n_t <- nrow(data)
   cnames <- colnames(data)
+  has_prev <- .time_structure(beep, day, n_t, rmv_overnight)
 
   # Store arguments
   mc <- match.call()
@@ -275,9 +297,7 @@ stan_gvar <- function(data,
     if (!is.null(default)) mc[[arg]] <- default, missing_args, fl[missing_args])
   all_args <- c(as.list(mc), missing_args)
 
-  if (is.null(beep)) {
-    beep <- seq(1, n_t)
-  }
+  stan_beep <- if (is.null(beep)) seq(1, n_t) else beep
 
   # Initialize priors with default values
   default_priors <- .default_priors(K)
@@ -327,14 +347,16 @@ stan_gvar <- function(data,
       K = K,
       "T" = n_t,
       Y = as.matrix(Y),
-      beep = beep,
+      beep = stan_beep,
+      # only used by the _beep models
+      has_prev = has_prev,
       prior_Rho_loc = priors$prior_Rho_loc,
       prior_Rho_scale = priors$prior_Rho_scale,
       prior_Beta_loc = priors$prior_Beta_loc,
       prior_Beta_scale = priors$prior_Beta_scale,
       prior_Eta = priors$prior_Eta,
       ahead = ahead,
-      Y_future = matrix(rep(0, K), ncol = K),
+      Y_future = matrix(0, nrow = ahead, ncol = K),
       compute_log_lik = compute_log_lik,
       prior_only = as.integer(prior_only)
     )
@@ -353,13 +375,15 @@ stan_gvar <- function(data,
       K = K,
       "T" = n_t,
       Y = as.matrix(Y),
-      beep = beep,
+      beep = stan_beep,
+      # only used by the _beep models
+      has_prev = has_prev,
       prior_Beta_loc = priors$prior_Beta_loc,
       prior_Beta_scale = priors$prior_Beta_scale,
       prior_S = priors$prior_S,
       prior_delta = prior_delta,
       ahead = ahead,
-      Y_future = matrix(rep(0, K), ncol = K),
+      Y_future = matrix(0, nrow = ahead, ncol = K),
       compute_log_lik = compute_log_lik,
       prior_only = as.integer(prior_only)
     )
@@ -411,7 +435,10 @@ stan_gvar <- function(data,
                  fn_args = all_args,
                  prior_only = prior_only,
                  center = data_center,
-                 scale = data_scale
+                 scale = data_scale,
+                 beep = beep,
+                 day = day,
+                 has_prev = has_prev
                  )
     if(isTRUE(return_all)){
       args$data <- stan_data$Y

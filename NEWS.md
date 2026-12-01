@@ -39,6 +39,20 @@
   silently ignored before.
 * `stan_gvar()` now stores the sample means and standard deviations used to
   standardize the data in `arguments$center` and `arguments$scale`.
+* `stan_gvar(cov_prior = "LKJ", rmv_overnight = TRUE)` returned an empty fit
+  without draws unless `ahead > 0`, because the data passed to Stan had
+  the wrong dimensions.
+* `stan_gvar(rmv_overnight = TRUE)` skipped the transitions into the
+  smallest beep number, so the overnight transition into a day that starts
+  above it (for example because the first beep of the day was missing and
+  its row dropped) was kept. Days now start wherever the beep number does
+  not increase. Results only change for such data.
+* `stan_gvar()` gains the argument `day`. Together with `beep`, it defines
+  day boundaries unambiguously; alone, it describes designs with one
+  observation per day.
+* `stan_gvar()` now checks `beep` and `day`, and warns if they suggest that
+  rows of missed beeps or days were dropped, because the rows around such a
+  gap are treated as consecutive.
 
 # tsnet 0.2.0
 * Fixed documentation issues (e.g., wrong display of LaTex equations).

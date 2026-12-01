@@ -27,125 +27,128 @@ namespace model_VAR_LKJ_beep_namespace {
 using stan::model::model_base_crtp;
 using namespace stan::math;
 stan::math::profile_map profiles__;
-static constexpr std::array<const char*, 112> locations_array__ =
+static constexpr std::array<const char*, 114> locations_array__ =
   {" (found before start of program)",
-  " (in 'string', line 28, column 2 to column 23)",
-  " (in 'string', line 32, column 2 to column 34)",
-  " (in 'string', line 33, column 2 to column 24)",
-  " (in 'string', line 38, column 2 to column 67)",
-  " (in 'string', line 41, column 2 to line 42, column 68)",
-  " (in 'string', line 44, column 2 to column 18)",
-  " (in 'string', line 89, column 2 to column 28)",
+  " (in 'string', line 29, column 2 to column 23)",
+  " (in 'string', line 33, column 2 to column 34)",
+  " (in 'string', line 34, column 2 to column 24)",
+  " (in 'string', line 39, column 2 to column 67)",
+  " (in 'string', line 42, column 2 to line 43, column 68)",
+  " (in 'string', line 45, column 2 to column 18)",
   " (in 'string', line 90, column 2 to column 28)",
-  " (in 'string', line 96, column 2 to column 73)",
-  " (in 'string', line 47, column 11 to column 12)",
-  " (in 'string', line 47, column 13 to column 14)",
-  " (in 'string', line 47, column 4 to column 43)",
-  " (in 'string', line 53, column 10 to column 23)",
-  " (in 'string', line 52, column 13 to line 54, column 9)",
-  " (in 'string', line 51, column 10 to column 65)",
-  " (in 'string', line 50, column 18 to line 52, column 9)",
-  " (in 'string', line 50, column 8 to line 54, column 9)",
-  " (in 'string', line 49, column 19 to line 55, column 7)",
-  " (in 'string', line 49, column 6 to line 55, column 7)",
-  " (in 'string', line 48, column 17 to line 56, column 5)",
-  " (in 'string', line 48, column 4 to line 56, column 5)",
-  " (in 'string', line 45, column 2 to line 57, column 3)",
-  " (in 'string', line 93, column 4 to column 19)",
-  " (in 'string', line 92, column 27 to line 94, column 3)",
-  " (in 'string', line 92, column 2 to line 94, column 3)",
-  " (in 'string', line 99, column 13 to column 14)",
-  " (in 'string', line 99, column 6 to column 36)",
-  " (in 'string', line 101, column 6 to column 71)",
-  " (in 'string', line 98, column 30 to line 102, column 5)",
-  " (in 'string', line 98, column 4 to line 102, column 5)",
-  " (in 'string', line 97, column 17 to line 103, column 3)",
-  " (in 'string', line 97, column 2 to line 103, column 3)",
-  " (in 'string', line 106, column 10 to column 15)",
-  " (in 'string', line 106, column 24 to column 25)",
-  " (in 'string', line 106, column 4 to column 38)",
-  " (in 'string', line 107, column 11 to column 12)",
-  " (in 'string', line 107, column 4 to column 31)",
-  " (in 'string', line 109, column 13 to column 14)",
-  " (in 'string', line 109, column 6 to column 38)",
-  " (in 'string', line 110, column 6 to column 64)",
-  " (in 'string', line 111, column 6 to column 27)",
-  " (in 'string', line 112, column 6 to column 32)",
-  " (in 'string', line 115, column 8 to column 82)",
-  " (in 'string', line 114, column 32 to line 116, column 5)",
-  " (in 'string', line 114, column 6 to line 116, column 5)",
-  " (in 'string', line 108, column 23 to line 117, column 3)",
-  " (in 'string', line 108, column 4 to line 117, column 3)",
-  " (in 'string', line 104, column 15 to line 118, column 3)",
-  " (in 'string', line 104, column 2 to line 118, column 3)",
-  " (in 'string', line 62, column 2 to column 50)",
-  " (in 'string', line 63, column 2 to column 55)",
-  " (in 'string', line 64, column 2 to column 49)",
-  " (in 'string', line 71, column 8 to line 72, column 73)",
-  " (in 'string', line 68, column 15 to line 73, column 9)",
-  " (in 'string', line 68, column 6 to line 73, column 9)",
-  " (in 'string', line 67, column 17 to line 74, column 7)",
-  " (in 'string', line 67, column 4 to line 74, column 7)",
-  " (in 'string', line 66, column 15 to line 75, column 5)",
-  " (in 'string', line 66, column 2 to line 75, column 5)",
-  " (in 'string', line 78, column 11 to column 12)",
-  " (in 'string', line 78, column 14 to column 15)",
-  " (in 'string', line 78, column 4 to column 75)",
-  " (in 'string', line 81, column 15 to column 16)",
-  " (in 'string', line 81, column 8 to column 38)",
-  " (in 'string', line 82, column 8 to column 69)",
-  " (in 'string', line 80, column 30 to line 83, column 7)",
-  " (in 'string', line 80, column 6 to line 83, column 7)",
-  " (in 'string', line 79, column 17 to line 84, column 5)",
-  " (in 'string', line 79, column 4 to line 84, column 5)",
-  " (in 'string', line 76, column 21 to line 85, column 3)",
-  " (in 'string', line 76, column 2 to line 85, column 3)",
+  " (in 'string', line 91, column 2 to column 28)",
+  " (in 'string', line 97, column 2 to column 73)",
+  " (in 'string', line 48, column 11 to column 12)",
+  " (in 'string', line 48, column 13 to column 14)",
+  " (in 'string', line 48, column 4 to column 43)",
+  " (in 'string', line 54, column 10 to column 23)",
+  " (in 'string', line 53, column 13 to line 55, column 9)",
+  " (in 'string', line 52, column 10 to column 65)",
+  " (in 'string', line 51, column 18 to line 53, column 9)",
+  " (in 'string', line 51, column 8 to line 55, column 9)",
+  " (in 'string', line 50, column 19 to line 56, column 7)",
+  " (in 'string', line 50, column 6 to line 56, column 7)",
+  " (in 'string', line 49, column 17 to line 57, column 5)",
+  " (in 'string', line 49, column 4 to line 57, column 5)",
+  " (in 'string', line 46, column 2 to line 58, column 3)",
+  " (in 'string', line 94, column 4 to column 19)",
+  " (in 'string', line 93, column 27 to line 95, column 3)",
+  " (in 'string', line 93, column 2 to line 95, column 3)",
+  " (in 'string', line 100, column 13 to column 14)",
+  " (in 'string', line 100, column 6 to column 36)",
+  " (in 'string', line 102, column 6 to column 71)",
+  " (in 'string', line 99, column 26 to line 103, column 5)",
+  " (in 'string', line 99, column 4 to line 103, column 5)",
+  " (in 'string', line 98, column 17 to line 104, column 3)",
+  " (in 'string', line 98, column 2 to line 104, column 3)",
+  " (in 'string', line 107, column 10 to column 15)",
+  " (in 'string', line 107, column 24 to column 25)",
+  " (in 'string', line 107, column 4 to column 38)",
+  " (in 'string', line 108, column 11 to column 12)",
+  " (in 'string', line 108, column 4 to column 31)",
+  " (in 'string', line 110, column 13 to column 14)",
+  " (in 'string', line 110, column 6 to column 38)",
+  " (in 'string', line 111, column 6 to column 64)",
+  " (in 'string', line 112, column 6 to column 27)",
+  " (in 'string', line 113, column 6 to column 32)",
+  " (in 'string', line 116, column 8 to column 82)",
+  " (in 'string', line 115, column 32 to line 117, column 5)",
+  " (in 'string', line 115, column 6 to line 117, column 5)",
+  " (in 'string', line 109, column 23 to line 118, column 3)",
+  " (in 'string', line 109, column 4 to line 118, column 3)",
+  " (in 'string', line 105, column 15 to line 119, column 3)",
+  " (in 'string', line 105, column 2 to line 119, column 3)",
+  " (in 'string', line 63, column 2 to column 50)",
+  " (in 'string', line 64, column 2 to column 55)",
+  " (in 'string', line 65, column 2 to column 49)",
+  " (in 'string', line 72, column 8 to line 73, column 73)",
+  " (in 'string', line 69, column 15 to line 74, column 9)",
+  " (in 'string', line 69, column 6 to line 74, column 9)",
+  " (in 'string', line 68, column 17 to line 75, column 7)",
+  " (in 'string', line 68, column 4 to line 75, column 7)",
+  " (in 'string', line 67, column 15 to line 76, column 5)",
+  " (in 'string', line 67, column 2 to line 76, column 5)",
+  " (in 'string', line 79, column 11 to column 12)",
+  " (in 'string', line 79, column 14 to column 15)",
+  " (in 'string', line 79, column 4 to column 75)",
+  " (in 'string', line 82, column 15 to column 16)",
+  " (in 'string', line 82, column 8 to column 38)",
+  " (in 'string', line 83, column 8 to column 69)",
+  " (in 'string', line 81, column 26 to line 84, column 7)",
+  " (in 'string', line 81, column 6 to line 84, column 7)",
+  " (in 'string', line 80, column 17 to line 85, column 5)",
+  " (in 'string', line 80, column 4 to line 85, column 5)",
+  " (in 'string', line 77, column 21 to line 86, column 3)",
+  " (in 'string', line 77, column 2 to line 86, column 3)",
   " (in 'string', line 5, column 2 to column 17)",
   " (in 'string', line 6, column 2 to column 17)",
   " (in 'string', line 7, column 8 to column 9)",
   " (in 'string', line 7, column 2 to column 20)",
   " (in 'string', line 8, column 8 to column 9)",
-  " (in 'string', line 8, column 18 to column 19)",
-  " (in 'string', line 8, column 2 to column 23)",
-  " (in 'string', line 10, column 9 to column 10)",
-  " (in 'string', line 10, column 11 to column 12)",
-  " (in 'string', line 10, column 2 to column 29)",
+  " (in 'string', line 8, column 2 to column 42)",
+  " (in 'string', line 9, column 8 to column 9)",
+  " (in 'string', line 9, column 18 to column 19)",
+  " (in 'string', line 9, column 2 to column 23)",
   " (in 'string', line 11, column 9 to column 10)",
   " (in 'string', line 11, column 11 to column 12)",
-  " (in 'string', line 11, column 2 to column 31)",
+  " (in 'string', line 11, column 2 to column 29)",
   " (in 'string', line 12, column 9 to column 10)",
   " (in 'string', line 12, column 11 to column 12)",
-  " (in 'string', line 12, column 2 to column 28)",
+  " (in 'string', line 12, column 2 to column 31)",
   " (in 'string', line 13, column 9 to column 10)",
   " (in 'string', line 13, column 11 to column 12)",
-  " (in 'string', line 13, column 2 to column 30)",
-  " (in 'string', line 14, column 2 to column 25)",
-  " (in 'string', line 15, column 2 to column 35)",
-  " (in 'string', line 17, column 2 to column 21)",
-  " (in 'string', line 18, column 2 to column 44)",
-  " (in 'string', line 19, column 8 to column 13)",
-  " (in 'string', line 19, column 22 to column 23)",
-  " (in 'string', line 19, column 2 to column 34)",
-  " (in 'string', line 23, column 2 to column 29)",
-  " (in 'string', line 28, column 9 to column 10)",
-  " (in 'string', line 28, column 11 to column 12)",
-  " (in 'string', line 32, column 23 to column 24)",
-  " (in 'string', line 33, column 9 to column 10)",
-  " (in 'string', line 38, column 9 to column 10)",
-  " (in 'string', line 38, column 11 to column 12)",
-  " (in 'string', line 41, column 9 to column 10)",
-  " (in 'string', line 41, column 11 to column 12)",
-  " (in 'string', line 44, column 9 to column 10)",
-  " (in 'string', line 44, column 11 to column 12)",
-  " (in 'string', line 90, column 9 to column 18)",
-  " (in 'string', line 96, column 9 to column 10)",
-  " (in 'string', line 96, column 12 to column 13)"};
+  " (in 'string', line 13, column 2 to column 28)",
+  " (in 'string', line 14, column 9 to column 10)",
+  " (in 'string', line 14, column 11 to column 12)",
+  " (in 'string', line 14, column 2 to column 30)",
+  " (in 'string', line 15, column 2 to column 25)",
+  " (in 'string', line 16, column 2 to column 35)",
+  " (in 'string', line 18, column 2 to column 21)",
+  " (in 'string', line 19, column 2 to column 44)",
+  " (in 'string', line 20, column 8 to column 13)",
+  " (in 'string', line 20, column 22 to column 23)",
+  " (in 'string', line 20, column 2 to column 34)",
+  " (in 'string', line 24, column 2 to column 29)",
+  " (in 'string', line 29, column 9 to column 10)",
+  " (in 'string', line 29, column 11 to column 12)",
+  " (in 'string', line 33, column 23 to column 24)",
+  " (in 'string', line 34, column 9 to column 10)",
+  " (in 'string', line 39, column 9 to column 10)",
+  " (in 'string', line 39, column 11 to column 12)",
+  " (in 'string', line 42, column 9 to column 10)",
+  " (in 'string', line 42, column 11 to column 12)",
+  " (in 'string', line 45, column 9 to column 10)",
+  " (in 'string', line 45, column 11 to column 12)",
+  " (in 'string', line 91, column 9 to column 18)",
+  " (in 'string', line 97, column 9 to column 10)",
+  " (in 'string', line 97, column 12 to column 13)"};
 #include <stan_meta_header.hpp>
 class model_VAR_LKJ_beep final : public model_base_crtp<model_VAR_LKJ_beep> {
 private:
   int K;
   int T;
   std::vector<int> beep;
+  std::vector<int> has_prev;
   std::vector<Eigen::Matrix<double,-1,1>> Y;
   Eigen::Matrix<double,-1,-1> prior_Beta_loc_data__;
   Eigen::Matrix<double,-1,-1> prior_Beta_scale_data__;
@@ -208,10 +211,22 @@ public:
       current_statement__ = 75;
       beep = context__.vals_i("beep");
       current_statement__ = 76;
-      stan::math::validate_non_negative_index("Y", "T", T);
+      stan::math::validate_non_negative_index("has_prev", "T", T);
       current_statement__ = 77;
-      stan::math::validate_non_negative_index("Y", "K", K);
+      context__.validate_dims("data initialization", "has_prev", "int",
+        std::vector<size_t>{static_cast<size_t>(T)});
+      has_prev = std::vector<int>(T, std::numeric_limits<int>::min());
+      current_statement__ = 77;
+      has_prev = context__.vals_i("has_prev");
+      current_statement__ = 77;
+      stan::math::check_greater_or_equal(function__, "has_prev", has_prev, 0);
+      current_statement__ = 77;
+      stan::math::check_less_or_equal(function__, "has_prev", has_prev, 1);
       current_statement__ = 78;
+      stan::math::validate_non_negative_index("Y", "T", T);
+      current_statement__ = 79;
+      stan::math::validate_non_negative_index("Y", "K", K);
+      current_statement__ = 80;
       context__.validate_dims("data initialization", "Y", "double",
         std::vector<size_t>{static_cast<size_t>(T), static_cast<size_t>(K)});
       Y = std::vector<Eigen::Matrix<double,-1,1>>(T,
@@ -219,28 +234,28 @@ public:
               std::numeric_limits<double>::quiet_NaN()));
       {
         std::vector<local_scalar_t__> Y_flat__;
-        current_statement__ = 78;
+        current_statement__ = 80;
         Y_flat__ = context__.vals_r("Y");
-        current_statement__ = 78;
+        current_statement__ = 80;
         pos__ = 1;
-        current_statement__ = 78;
+        current_statement__ = 80;
         for (int sym1__ = 1; sym1__ <= K; ++sym1__) {
-          current_statement__ = 78;
+          current_statement__ = 80;
           for (int sym2__ = 1; sym2__ <= T; ++sym2__) {
-            current_statement__ = 78;
+            current_statement__ = 80;
             stan::model::assign(Y, Y_flat__[(pos__ - 1)],
               "assigning variable Y", stan::model::index_uni(sym2__),
               stan::model::index_uni(sym1__));
-            current_statement__ = 78;
+            current_statement__ = 80;
             pos__ = (pos__ + 1);
           }
         }
       }
-      current_statement__ = 79;
-      stan::math::validate_non_negative_index("prior_Beta_loc", "K", K);
-      current_statement__ = 80;
-      stan::math::validate_non_negative_index("prior_Beta_loc", "K", K);
       current_statement__ = 81;
+      stan::math::validate_non_negative_index("prior_Beta_loc", "K", K);
+      current_statement__ = 82;
+      stan::math::validate_non_negative_index("prior_Beta_loc", "K", K);
+      current_statement__ = 83;
       context__.validate_dims("data initialization", "prior_Beta_loc",
         "double",
         std::vector<size_t>{static_cast<size_t>(K), static_cast<size_t>(K)});
@@ -251,28 +266,28 @@ public:
         K, K);
       {
         std::vector<local_scalar_t__> prior_Beta_loc_flat__;
-        current_statement__ = 81;
+        current_statement__ = 83;
         prior_Beta_loc_flat__ = context__.vals_r("prior_Beta_loc");
-        current_statement__ = 81;
+        current_statement__ = 83;
         pos__ = 1;
-        current_statement__ = 81;
+        current_statement__ = 83;
         for (int sym1__ = 1; sym1__ <= K; ++sym1__) {
-          current_statement__ = 81;
+          current_statement__ = 83;
           for (int sym2__ = 1; sym2__ <= K; ++sym2__) {
-            current_statement__ = 81;
+            current_statement__ = 83;
             stan::model::assign(prior_Beta_loc, prior_Beta_loc_flat__[(pos__
               - 1)], "assigning variable prior_Beta_loc",
               stan::model::index_uni(sym2__), stan::model::index_uni(sym1__));
-            current_statement__ = 81;
+            current_statement__ = 83;
             pos__ = (pos__ + 1);
           }
         }
       }
-      current_statement__ = 82;
-      stan::math::validate_non_negative_index("prior_Beta_scale", "K", K);
-      current_statement__ = 83;
-      stan::math::validate_non_negative_index("prior_Beta_scale", "K", K);
       current_statement__ = 84;
+      stan::math::validate_non_negative_index("prior_Beta_scale", "K", K);
+      current_statement__ = 85;
+      stan::math::validate_non_negative_index("prior_Beta_scale", "K", K);
+      current_statement__ = 86;
       context__.validate_dims("data initialization", "prior_Beta_scale",
         "double",
         std::vector<size_t>{static_cast<size_t>(K), static_cast<size_t>(K)});
@@ -283,29 +298,29 @@ public:
         K, K);
       {
         std::vector<local_scalar_t__> prior_Beta_scale_flat__;
-        current_statement__ = 84;
+        current_statement__ = 86;
         prior_Beta_scale_flat__ = context__.vals_r("prior_Beta_scale");
-        current_statement__ = 84;
+        current_statement__ = 86;
         pos__ = 1;
-        current_statement__ = 84;
+        current_statement__ = 86;
         for (int sym1__ = 1; sym1__ <= K; ++sym1__) {
-          current_statement__ = 84;
+          current_statement__ = 86;
           for (int sym2__ = 1; sym2__ <= K; ++sym2__) {
-            current_statement__ = 84;
+            current_statement__ = 86;
             stan::model::assign(prior_Beta_scale,
               prior_Beta_scale_flat__[(pos__ - 1)],
               "assigning variable prior_Beta_scale",
               stan::model::index_uni(sym2__), stan::model::index_uni(sym1__));
-            current_statement__ = 84;
+            current_statement__ = 86;
             pos__ = (pos__ + 1);
           }
         }
       }
-      current_statement__ = 85;
-      stan::math::validate_non_negative_index("prior_Rho_loc", "K", K);
-      current_statement__ = 86;
-      stan::math::validate_non_negative_index("prior_Rho_loc", "K", K);
       current_statement__ = 87;
+      stan::math::validate_non_negative_index("prior_Rho_loc", "K", K);
+      current_statement__ = 88;
+      stan::math::validate_non_negative_index("prior_Rho_loc", "K", K);
+      current_statement__ = 89;
       context__.validate_dims("data initialization", "prior_Rho_loc",
         "double",
         std::vector<size_t>{static_cast<size_t>(K), static_cast<size_t>(K)});
@@ -316,28 +331,28 @@ public:
         K, K);
       {
         std::vector<local_scalar_t__> prior_Rho_loc_flat__;
-        current_statement__ = 87;
+        current_statement__ = 89;
         prior_Rho_loc_flat__ = context__.vals_r("prior_Rho_loc");
-        current_statement__ = 87;
+        current_statement__ = 89;
         pos__ = 1;
-        current_statement__ = 87;
+        current_statement__ = 89;
         for (int sym1__ = 1; sym1__ <= K; ++sym1__) {
-          current_statement__ = 87;
+          current_statement__ = 89;
           for (int sym2__ = 1; sym2__ <= K; ++sym2__) {
-            current_statement__ = 87;
+            current_statement__ = 89;
             stan::model::assign(prior_Rho_loc, prior_Rho_loc_flat__[(pos__ -
               1)], "assigning variable prior_Rho_loc",
               stan::model::index_uni(sym2__), stan::model::index_uni(sym1__));
-            current_statement__ = 87;
+            current_statement__ = 89;
             pos__ = (pos__ + 1);
           }
         }
       }
-      current_statement__ = 88;
-      stan::math::validate_non_negative_index("prior_Rho_scale", "K", K);
-      current_statement__ = 89;
-      stan::math::validate_non_negative_index("prior_Rho_scale", "K", K);
       current_statement__ = 90;
+      stan::math::validate_non_negative_index("prior_Rho_scale", "K", K);
+      current_statement__ = 91;
+      stan::math::validate_non_negative_index("prior_Rho_scale", "K", K);
+      current_statement__ = 92;
       context__.validate_dims("data initialization", "prior_Rho_scale",
         "double",
         std::vector<size_t>{static_cast<size_t>(K), static_cast<size_t>(K)});
@@ -348,69 +363,69 @@ public:
         K, K);
       {
         std::vector<local_scalar_t__> prior_Rho_scale_flat__;
-        current_statement__ = 90;
+        current_statement__ = 92;
         prior_Rho_scale_flat__ = context__.vals_r("prior_Rho_scale");
-        current_statement__ = 90;
+        current_statement__ = 92;
         pos__ = 1;
-        current_statement__ = 90;
+        current_statement__ = 92;
         for (int sym1__ = 1; sym1__ <= K; ++sym1__) {
-          current_statement__ = 90;
+          current_statement__ = 92;
           for (int sym2__ = 1; sym2__ <= K; ++sym2__) {
-            current_statement__ = 90;
+            current_statement__ = 92;
             stan::model::assign(prior_Rho_scale,
               prior_Rho_scale_flat__[(pos__ - 1)],
               "assigning variable prior_Rho_scale",
               stan::model::index_uni(sym2__), stan::model::index_uni(sym1__));
-            current_statement__ = 90;
+            current_statement__ = 92;
             pos__ = (pos__ + 1);
           }
         }
       }
-      current_statement__ = 91;
+      current_statement__ = 93;
       context__.validate_dims("data initialization", "prior_Eta", "int",
         std::vector<size_t>{});
       prior_Eta = std::numeric_limits<int>::min();
-      current_statement__ = 91;
+      current_statement__ = 93;
       prior_Eta = context__.vals_i("prior_Eta")[(1 - 1)];
-      current_statement__ = 91;
+      current_statement__ = 93;
       stan::math::check_greater_or_equal(function__, "prior_Eta", prior_Eta,
         1);
-      current_statement__ = 92;
+      current_statement__ = 94;
       context__.validate_dims("data initialization", "prior_only", "int",
         std::vector<size_t>{});
       prior_only = std::numeric_limits<int>::min();
-      current_statement__ = 92;
+      current_statement__ = 94;
       prior_only = context__.vals_i("prior_only")[(1 - 1)];
-      current_statement__ = 92;
+      current_statement__ = 94;
       stan::math::check_greater_or_equal(function__, "prior_only",
         prior_only, 0);
-      current_statement__ = 92;
+      current_statement__ = 94;
       stan::math::check_less_or_equal(function__, "prior_only", prior_only, 1);
-      current_statement__ = 93;
+      current_statement__ = 95;
       context__.validate_dims("data initialization", "ahead", "int",
         std::vector<size_t>{});
       ahead = std::numeric_limits<int>::min();
-      current_statement__ = 93;
+      current_statement__ = 95;
       ahead = context__.vals_i("ahead")[(1 - 1)];
-      current_statement__ = 93;
+      current_statement__ = 95;
       stan::math::check_greater_or_equal(function__, "ahead", ahead, 0);
-      current_statement__ = 94;
+      current_statement__ = 96;
       context__.validate_dims("data initialization", "compute_log_lik",
         "int", std::vector<size_t>{});
       compute_log_lik = std::numeric_limits<int>::min();
-      current_statement__ = 94;
+      current_statement__ = 96;
       compute_log_lik = context__.vals_i("compute_log_lik")[(1 - 1)];
-      current_statement__ = 94;
+      current_statement__ = 96;
       stan::math::check_greater_or_equal(function__, "compute_log_lik",
         compute_log_lik, 0);
-      current_statement__ = 94;
+      current_statement__ = 96;
       stan::math::check_less_or_equal(function__, "compute_log_lik",
         compute_log_lik, 1);
-      current_statement__ = 95;
-      stan::math::validate_non_negative_index("Y_future", "ahead", ahead);
-      current_statement__ = 96;
-      stan::math::validate_non_negative_index("Y_future", "K", K);
       current_statement__ = 97;
+      stan::math::validate_non_negative_index("Y_future", "ahead", ahead);
+      current_statement__ = 98;
+      stan::math::validate_non_negative_index("Y_future", "K", K);
+      current_statement__ = 99;
       context__.validate_dims("data initialization", "Y_future", "double",
         std::vector<size_t>{static_cast<size_t>(ahead),
           static_cast<size_t>(K)});
@@ -419,59 +434,59 @@ public:
                      std::numeric_limits<double>::quiet_NaN()));
       {
         std::vector<local_scalar_t__> Y_future_flat__;
-        current_statement__ = 97;
+        current_statement__ = 99;
         Y_future_flat__ = context__.vals_r("Y_future");
-        current_statement__ = 97;
+        current_statement__ = 99;
         pos__ = 1;
-        current_statement__ = 97;
+        current_statement__ = 99;
         for (int sym1__ = 1; sym1__ <= K; ++sym1__) {
-          current_statement__ = 97;
+          current_statement__ = 99;
           for (int sym2__ = 1; sym2__ <= ahead; ++sym2__) {
-            current_statement__ = 97;
+            current_statement__ = 99;
             stan::model::assign(Y_future, Y_future_flat__[(pos__ - 1)],
               "assigning variable Y_future", stan::model::index_uni(sym2__),
               stan::model::index_uni(sym1__));
-            current_statement__ = 97;
+            current_statement__ = 99;
             pos__ = (pos__ + 1);
           }
         }
       }
-      current_statement__ = 98;
-      first_beep = std::numeric_limits<int>::min();
-      current_statement__ = 98;
-      first_beep = stan::math::min(beep);
-      current_statement__ = 99;
-      stan::math::validate_non_negative_index("Beta_raw", "K", K);
       current_statement__ = 100;
+      first_beep = std::numeric_limits<int>::min();
+      current_statement__ = 100;
+      first_beep = stan::math::min(beep);
+      current_statement__ = 101;
       stan::math::validate_non_negative_index("Beta_raw", "K", K);
-      current_statement__ = 101;
-      stan::math::validate_non_negative_index("L_Theta", "K", K);
-      current_statement__ = 101;
-      stan::math::validate_non_negative_index("L_Theta", "K", K);
       current_statement__ = 102;
-      stan::math::validate_non_negative_index("sigma_theta", "K", K);
+      stan::math::validate_non_negative_index("Beta_raw", "K", K);
       current_statement__ = 103;
-      stan::math::validate_non_negative_index("Beta", "K", K);
+      stan::math::validate_non_negative_index("L_Theta", "K", K);
+      current_statement__ = 103;
+      stan::math::validate_non_negative_index("L_Theta", "K", K);
       current_statement__ = 104;
-      stan::math::validate_non_negative_index("Beta", "K", K);
+      stan::math::validate_non_negative_index("sigma_theta", "K", K);
       current_statement__ = 105;
-      stan::math::validate_non_negative_index("Sigma", "K", K);
+      stan::math::validate_non_negative_index("Beta", "K", K);
       current_statement__ = 106;
-      stan::math::validate_non_negative_index("Sigma", "K", K);
+      stan::math::validate_non_negative_index("Beta", "K", K);
       current_statement__ = 107;
-      stan::math::validate_non_negative_index("Rho", "K", K);
+      stan::math::validate_non_negative_index("Sigma", "K", K);
       current_statement__ = 108;
+      stan::math::validate_non_negative_index("Sigma", "K", K);
+      current_statement__ = 109;
       stan::math::validate_non_negative_index("Rho", "K", K);
-      current_statement__ = 109;
+      current_statement__ = 110;
+      stan::math::validate_non_negative_index("Rho", "K", K);
+      current_statement__ = 111;
       log_lik_1dim__ = std::numeric_limits<int>::min();
-      current_statement__ = 109;
+      current_statement__ = 111;
       log_lik_1dim__ = (T + ahead);
-      current_statement__ = 109;
+      current_statement__ = 111;
       stan::math::validate_non_negative_index("log_lik", "T + ahead",
         log_lik_1dim__);
-      current_statement__ = 110;
+      current_statement__ = 112;
       stan::math::validate_non_negative_index("Sigma_chol", "K", K);
-      current_statement__ = 111;
+      current_statement__ = 113;
       stan::math::validate_non_negative_index("Sigma_chol", "K", K);
     } catch (const std::exception& e) {
       stan::lang::rethrow_located(e, locations_array__[current_statement__]);
@@ -618,9 +633,9 @@ public:
           current_statement__ = 69;
           for (int t = 2; t <= T; ++t) {
             current_statement__ = 67;
-            if (stan::math::logical_gt(
-                  stan::model::rvalue(beep, "beep", stan::model::index_uni(t)),
-                  first_beep)) {
+            if (stan::math::logical_eq(
+                  stan::model::rvalue(has_prev, "has_prev",
+                    stan::model::index_uni(t)), 1)) {
               current_statement__ = 63;
               stan::math::validate_non_negative_index("mu", "K", K);
               Eigen::Matrix<local_scalar_t__,-1,1> mu =
@@ -790,9 +805,9 @@ public:
       current_statement__ = 32;
       for (int t = 2; t <= T; ++t) {
         current_statement__ = 30;
-        if (stan::math::logical_gt(
-              stan::model::rvalue(beep, "beep", stan::model::index_uni(t)),
-              first_beep)) {
+        if (stan::math::logical_eq(
+              stan::model::rvalue(has_prev, "has_prev",
+                stan::model::index_uni(t)), 1)) {
           current_statement__ = 26;
           stan::math::validate_non_negative_index("mu", "K", K);
           Eigen::Matrix<double,-1,1> mu =
