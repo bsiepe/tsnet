@@ -10,6 +10,8 @@ data {
   // Priors
   matrix[K,K] prior_Beta_loc; // locations for priors on Beta matrix
   matrix[K,K] prior_Beta_scale;  // scales for priors on Beta matrix
+  vector[K] prior_Mu_loc; // locations for priors on the process means
+  vector<lower=0>[K] prior_Mu_scale; // scales for priors on the process means
   matrix[K,K] prior_Rho_loc;  // locations for priors on partial correlations
   matrix[K,K] prior_Rho_scale;   // scales for priors on partial correlations
   int<lower=1> prior_Eta; // prior for LKJ
@@ -30,6 +32,9 @@ parameters {
   matrix[K,K] Beta_raw; //
   //real mu_Beta;
   //real<lower=0> sigma_Beta;
+
+  // Process means
+  vector[K] mu;
 
   // Contemporaneous
   cholesky_factor_corr[K] L_Theta;
@@ -64,6 +69,7 @@ transformed parameters{
 model {
   // Priors
   target+=   std_normal_lpdf(to_vector(Beta_raw));    // prior on Beta
+  target += normal_lpdf(mu | prior_Mu_loc, prior_Mu_scale); // prior on mu
 
   target+= lkj_corr_cholesky_lpdf(L_Theta | prior_Eta);
   target+=   student_t_lpdf(sigma_theta | 3,0,2);   // prior on sigma_theta
@@ -83,8 +89,8 @@ model {
     matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
     for(t in 2:T){
       if(has_prev[t] == 1){
-        vector[K] mu = Beta * Y[t-1,];
-        target += multi_normal_cholesky_lpdf(Y[t,] | mu, Sigma_chol);
+        vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
+        target += multi_normal_cholesky_lpdf(Y[t,] | cond_mean, Sigma_chol);
       }
     }
   }
@@ -103,9 +109,9 @@ generated quantities {
   matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
   for (t in 2:T) {
     if (has_prev[t] == 1) {
-      vector[K] mu = Beta * Y[t-1,];
+      vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
       // use t here meaning that ll of timepoint two is stored in log_lik[2]
-      log_lik[t] = multi_normal_cholesky_lpdf(Y[t, ] | mu, Sigma_chol);
+      log_lik[t] = multi_normal_cholesky_lpdf(Y[t, ] | cond_mean, Sigma_chol);
     }
   }
   if(ahead > 0){
@@ -113,13 +119,13 @@ generated quantities {
     array[ahead] vector[K] Y_forecast; // forecasted responses
     vector[K] current_Y = Y[T]; // initialize current_Y to the last observed value
     for (s in 1:ahead) {
-      vector[K] mu = Beta * current_Y; // mu for current step
-      Y_forecast[s] = multi_normal_cholesky_rng(mu, Sigma_chol); // generate forecast
+      vector[K] cond_mean = mu + Beta * (current_Y - mu);
+      Y_forecast[s] = multi_normal_cholesky_rng(cond_mean, Sigma_chol); // generate forecast
       print(Y_forecast[s]);
       current_Y = Y_forecast[s]; // update current_Y to predicted value
       // forecasted log-likelihood
       if (compute_log_lik == 1) {
-        log_lik[T + s] = multi_normal_cholesky_lpdf(Y_future[s] | mu, Sigma_chol);
+        log_lik[T + s] = multi_normal_cholesky_lpdf(Y_future[s] | cond_mean, Sigma_chol);
     }
   }
   }

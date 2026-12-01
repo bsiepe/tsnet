@@ -9,6 +9,8 @@ data {
   // Priors
   matrix[K,K] prior_Beta_loc; // locations for priors on Beta matrix
   matrix[K,K] prior_Beta_scale; // scales for priors on Beta matrix
+  vector[K] prior_Mu_loc; // locations for priors on the process means
+  vector<lower=0>[K] prior_Mu_scale; // scales for priors on the process means
   matrix[K,K] prior_S; // prior for scale matrix
   real<lower=1> prior_delta; // prior for partial corr: marginal beta parameter
   int<lower=0, upper=1> prior_only; // skip the likelihood?
@@ -20,6 +22,9 @@ parameters {
   matrix[K,K] Beta_raw; //
   //real mu_Beta;
   //real<lower=0> sigma_Beta;
+
+  // Process means
+  vector[K] mu;
 
   // Contemporaneous
   cov_matrix[K] Theta;
@@ -50,14 +55,15 @@ transformed parameters{
 model {
   // Priors
   target+=   std_normal_lpdf(to_vector(Beta_raw));    // prior on Beta
+  target += normal_lpdf(mu | prior_Mu_loc, prior_Mu_scale); // prior on mu
   //target+= student_t_lpdf(mu_Beta | 3,0,2);
   //target+= student_t_lpdf(sigma_Beta | 3,0,2);
 
   target+=   inv_wishart_lpdf(Theta | prior_delta + K - 1, prior_S);  // prior on precision matrix
   if(prior_only == 0){
     for(t in 2:T){
-      vector[K] mu = Beta * Y[t-1,];
-       target += multi_normal_lpdf(Y[t,] | mu, Sigma);
+      vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
+       target += multi_normal_lpdf(Y[t,] | cond_mean, Sigma);
     }
   }
 }
@@ -66,8 +72,8 @@ generated quantities{
   vector[T-1] log_lik;
   {
     for(t in 2:T){
-      vector[K] mu = Beta * Y[t-1,];
-      log_lik[t-1] = multi_normal_lpdf(Y[t, ] | mu, Sigma);
+      vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
+      log_lik[t-1] = multi_normal_lpdf(Y[t, ] | cond_mean, Sigma);
     }
   }
 }
