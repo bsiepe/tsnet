@@ -71,10 +71,11 @@ Simulates new time series from the draws of a model fitted
 \details{
 The simulated data are on the scale that was used for fitting:
   \code{\link{stan_gvar}} z-standardizes the data (or only centers them if
-  \code{center_only = TRUE}) and estimates a model without intercepts, and
-  the original means and standard deviations are not stored. Simulated
-  series therefore have process means of zero and are not transformed back
-  to the original scale.
+  \code{center_only = TRUE}), and the simulated series are not transformed
+  back to the original scale. Each series fluctuates around the drawn
+  process means \eqn{\mu}, which are close to zero on this scale. For
+  fits from version 0.2.0 or earlier, which did not estimate \eqn{\mu},
+  process means of zero are used.
 
   If the model was fitted with \code{rmv_overnight = TRUE}, the day
   structure is ignored and a single continuous time series is simulated.
