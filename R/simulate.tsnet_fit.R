@@ -199,7 +199,12 @@ simulate.tsnet_fit <- function(object,
 # [draw, variable]. fits from tsnet 0.2.0 or earlier have no mu, which
 # corresponds to process means of zero
 .mu_draws <- function(fit, n_draws, K) {
-  mu <- tryCatch(.extract_draws(fit, "mu"), error = \(e) NULL)
+  mu <- tryCatch(.extract_draws(fit, "mu"), error = \(e) {
+    if ("mu" %in% fit$stan_fit@model_pars) {
+      stop(e)
+    }
+    NULL
+  })
   if (is.null(mu)) {
     return(matrix(0, nrow = n_draws, ncol = K))
   }
