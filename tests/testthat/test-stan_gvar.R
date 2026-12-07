@@ -128,8 +128,10 @@ test_that("the prior on mu is in observed SDs, also with center_only", {
   sd_1 <- sd(example_data[, 1])
 
   for (center_only in c(FALSE, TRUE)) {
+    # LKJ, because the default IW prior is in model data units and would
+    # also shrink the innovation variance of variable 1 with center_only
     fit <- suppressWarnings(stan_gvar(example_data,
-      center_only = center_only,
+      center_only = center_only, cov_prior = "LKJ",
       n_chains = 1, iter_warmup = 200, iter_sampling = 200, refresh = 0,
       seed = 1
     ))
@@ -139,10 +141,11 @@ test_that("the prior on mu is in observed SDs, also with center_only", {
     # the data are shifted by the observed means, so mu is close to 0
     unit <- if (center_only) sd_1 else 1
     expect_lt(abs(mean(mu_draws[, 1])), 0.5 * unit)
-    # posterior SD of a mean of 100 autocorrelated values, about 0.1 to
-    # 0.2 observed SDs
-    expect_gt(sd(mu_draws[, 1]), 0.05 * unit)
-    expect_lt(sd(mu_draws[, 1]), 0.5 * unit)
+    # an OLS VAR(1) of these data gives a standard error of mu of 0.13
+    # observed SDs. without the conversion, the prior SD of 1 raw unit would
+    # cap the posterior SD at about 0.01 observed SDs with center_only
+    expect_gt(sd(mu_draws[, 1]), 0.07 * unit)
+    expect_lt(sd(mu_draws[, 1]), 0.3 * unit)
   }
 })
 
