@@ -149,6 +149,25 @@ test_that("the prior on mu is in observed SDs, also with center_only", {
   }
 })
 
+test_that("the IW prior does not shrink large raw variances", {
+  data(ts_data)
+  example_data <- ts_data[1:100, 1:3]
+  example_data[, 1] <- 100 * example_data[, 1]
+  sd_1 <- sd(example_data[, 1])
+
+  fit <- suppressWarnings(stan_gvar(example_data,
+    center_only = TRUE, cov_prior = "IW",
+    n_chains = 1, iter_warmup = 200, iter_sampling = 200, refresh = 0,
+    seed = 1
+  ))
+  sigma_draws <- rstan::extract(fit$stan_fit, "Sigma")$Sigma
+  innov_sd_1 <- sqrt(mean(sigma_draws[, 1, 1])) / sd_1
+  # an OLS VAR(1) of these data gives an innovation SD of 0.87 observed
+  # SDs. with prior_S in raw units, it was shrunk to about 0.28
+  expect_gt(innov_sd_1, 0.7)
+  expect_lt(innov_sd_1, 1.1)
+})
+
 test_that("stan_gvar rejects invalid priors and constant variables", {
   data(ts_data)
   example_data <- ts_data[1:50, 1:3]
