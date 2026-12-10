@@ -91,7 +91,9 @@ gvar_priors <- function(K, ...) {
   }
   for (nm in c("prior_Mu_loc", "prior_Mu_scale")) {
     x <- priors[[nm]]
-    if (!is.numeric(x) || !is.null(dim(x)) || length(x) != K || !all(is.finite(x))) {
+    # a matrix would keep its dimensions in the stan data
+    if (!is.numeric(x) || !is.null(dim(x)) || length(x) != K ||
+      !all(is.finite(x))) {
       stop("'", nm, "' must be a finite numeric vector of length ", K, ".")
     }
   }

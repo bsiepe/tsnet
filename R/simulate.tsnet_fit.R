@@ -199,16 +199,25 @@ simulate.tsnet_fit <- function(object,
 # [draw, variable]. fits from tsnet 0.2.0 or earlier have no mu, which
 # corresponds to process means of zero
 .mu_draws <- function(fit, n_draws, K) {
-  mu <- tryCatch(.extract_draws(fit, "mu"), error = \(e) {
-    if ("mu" %in% fit$stan_fit@model_pars) {
-      stop(e)
-    }
-    NULL
-  })
-  if (is.null(mu)) {
+  if (!"mu" %in% .model_pars(fit)) {
     return(matrix(0, nrow = n_draws, ncol = K))
   }
-  matrix(mu, nrow = n_draws, ncol = K)
+  if (!"mu" %in% .saved_pars(fit)) {
+    stop(
+      "The fit contains no draws of 'mu'. Refit the model without excluding ",
+      "'mu' from the saved parameters."
+    )
+  }
+  matrix(.extract_draws(fit, "mu"), nrow = n_draws, ncol = K)
+}
+
+# parameters declared in the stan model, and those whose draws were saved
+.model_pars <- function(fit) {
+  fit$stan_fit@model_pars
+}
+
+.saved_pars <- function(fit) {
+  fit$stan_fit@sim$pars_oi
 }
 
 # NA for draws with non-finite values

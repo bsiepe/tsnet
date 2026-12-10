@@ -117,7 +117,7 @@ forecast.stan_gvar <- function(fitobj,
   # Looping over all specified models
   forecast_obj <- lapply(fitobj, function(m){
     # the forecasts use draws of mu, which fits from 0.2.0 or earlier lack
-    if (!"mu" %in% m$stan_fit@model_pars) {
+    if (!"mu" %in% .model_pars(m)) {
       stop(
         "This fit was created with an older version of tsnet and has no ",
         "draws of the process means. Refit the model to compute forecasts."

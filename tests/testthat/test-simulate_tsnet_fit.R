@@ -20,6 +20,8 @@ fake_draws <- function() {
 mock_draws <- function(draws = fake_draws(), env = parent.frame()) {
   local_mocked_bindings(
     .extract_draws = function(fit, par) draws[[par]],
+    .model_pars = function(fit) names(draws),
+    .saved_pars = function(fit) names(draws),
     .env = env
   )
 }
@@ -79,6 +81,10 @@ test_that("simulate.tsnet_fit uses means of zero for fits without mu", {
   mock_draws()
   sims <- suppressMessages(simulate(fake_fit(), nsim = 1))
   expect_equal(attr(sims[[1]], "truth")$mu, c(0, 0, 0))
+
+  # a model with mu whose draws were not saved is not an old fit
+  local_mocked_bindings(.model_pars = function(fit) c("Beta", "Sigma", "mu"))
+  expect_error(simulate(fake_fit(), nsim = 1), "no draws of 'mu'")
 })
 
 test_that("simulate.tsnet_fit follows the seed conventions of simulate", {
