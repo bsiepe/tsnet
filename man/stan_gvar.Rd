@@ -79,7 +79,8 @@ computation. Default is \code{1}. \code{rstan} is used for parallel computation.
 scale) the data. Default is \code{FALSE}, which z-standardizes each
 variable with its sample mean and standard deviation, so that the
 temporal coefficients are standardized coefficients. The default priors
-are specified for standardized data.}
+are specified for standardized data; see "Units of the priors" in
+Details for what changes with \code{center_only = TRUE}.}
 
 \item{return_all}{A logical indicating whether to return all model inputs, including
 the data and prior objects. Default is \code{TRUE}.}
@@ -146,9 +147,10 @@ This function fits a Bayesian GVAR model to the provided data
 
   Let \eqn{Y} be a matrix with \eqn{n} rows and \eqn{p} columns, where \eqn{n_t} is the
   number of time points and \eqn{p} is the number of variables. The GVAR model is
-  given by the following equations: \deqn{Y_t - \mu = B (Y_{t-1} - \mu) + \zeta_t}
+  given by the following equations: \deqn{Y_t = \mu + B (Y_{t-1} - \mu) + \zeta_t}
   \deqn{\zeta_t \sim  N(0, \Sigma)} where \eqn{\mu} is a vector of
-  process means, \eqn{B} is a \eqn{p \times p} matrix of VAR
+  process means, around which the variables fluctuate, \eqn{B} is a
+  \eqn{p \times p} matrix of VAR
   coefficients between variables \eqn{i} and \eqn{j} (\eqn{\beta_{ij}}), \eqn{\zeta_t} contains the
   innovations at time point \eqn{t}, and \eqn{\Sigma} is a \eqn{p \times p} covariance matrix.
   The inverse of \eqn{\Sigma} is the precision matrix, which is used to obtain the
@@ -190,13 +192,31 @@ This function fits a Bayesian GVAR model to the provided data
   as \eqn{B}.
 
   For the process means, we use a normal prior on each element:
-  \deqn{\mu_i \sim N(PriorMuLoc_i, PriorMuScale_i)} The vectors
-  \code{prior_Mu_loc} and \code{prior_Mu_scale} are given in observed
-  standard deviations of each variable, relative to its observed mean. The
-  default of 0 and 1 is therefore centered at the observed mean with a
-  prior standard deviation of one observed standard deviation. Unlike the
-  other priors, this also holds with \code{center_only = TRUE}. For
-  prior-only fits, the values are used as given.
+  \deqn{\mu_i \sim N(PriorMuLoc_i, PriorMuScale_i)} given by the vectors
+  \code{prior_Mu_loc} (default 0) and \code{prior_Mu_scale} (default 1).
+
+  \emph{Units of the priors.} By default, the data are standardized, so
+  all priors refer to variables with a standard deviation of 1, and the
+  default priors are chosen for this scale. Nothing has to be adjusted
+  for the variances of the variables. With \code{center_only = TRUE}, the
+  data keep their original units, and so do the priors on \eqn{B}:
+  \eqn{\beta_{ij}} is the change in variable \eqn{i} per unit of variable
+  \eqn{j}. The default prior with standard deviation 0.5 then only suits
+  variables with standard deviations around 1. For other scales,
+  \code{prior_Beta_loc} and \code{prior_Beta_scale} have to be given in
+  these units, e.g., by multiplying values for standardized coefficients
+  by \eqn{sd_i / sd_j}, the ratio of the standard deviations of the two
+  variables. The prior on \eqn{\mu} never needs such an adjustment: in
+  both cases, \code{prior_Mu_loc} and \code{prior_Mu_scale} are given in
+  observed standard deviations of each variable, relative to its observed
+  mean, and converted by \code{stan_gvar}. The default is thus centered at
+  the observed mean, with a prior standard deviation of one observed
+  standard deviation. To center the prior at a value \eqn{m} in the
+  original units with a prior standard deviation \eqn{s}, use
+  \code{prior_Mu_loc = (m - mean(x)) / sd(x)} and
+  \code{prior_Mu_scale = s / sd(x)} for each variable \code{x}. For
+  prior-only fits, which do not use the values of the data, the priors are
+  used as given.
 
 
   Both a Lewandowski-Kurowicka-Joe (LKJ) and an Inverse-Wishart (IW)
