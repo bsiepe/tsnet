@@ -1,7 +1,8 @@
 test_that("gvar_priors returns the defaults of stan_gvar", {
   K <- 4
   # defaults as hard-coded in stan_gvar() up to version 0.2.0, except for
-  # prior_Rho_scale, which was sqrt(0.5), and the priors on mu, which are new
+  # prior_Rho_scale, which was sqrt(0.5), and the priors on mu, which were
+  # added in version 0.3.0
   expected <- list(
     prior_Beta_loc = matrix(rep(0, K * K), nrow = K, ncol = K),
     prior_Beta_scale = matrix(rep(0.5, K * K), nrow = K, ncol = K),
