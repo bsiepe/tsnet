@@ -53,6 +53,19 @@
 * `stan_gvar()` now checks `beep` and `day`, and warns if they suggest that
   rows of missed beeps or days were dropped, because the rows around such a
   gap are treated as consecutive.
+* `stan_gvar()` now estimates the process means `mu`:
+  `Y[t] - mu = Beta (Y[t-1] - mu) + zeta[t]`. Up to version 0.2.0, the
+  observed means were treated as the process means, so their uncertainty
+  was ignored. Results of all models therefore change slightly. The data
+  are still shifted by the observed means (and scaled unless
+  `center_only = TRUE`) before fitting, so `mu` is close to 0.
+* New priors `prior_Mu_loc` (default 0) and `prior_Mu_scale` (default 1) for
+  the process means, given in observed standard deviations of each
+  variable around its observed mean, also with `center_only = TRUE`.
+* `stan_gvar()` now checks the `priors` like `gvar_priors()` does, and stops
+  with an error for constant variables.
+* `simulate()` for `tsnet_fit` objects simulates around the drawn process
+  means.
 
 # tsnet 0.2.0
 * Fixed documentation issues (e.g., wrong display of LaTex equations).

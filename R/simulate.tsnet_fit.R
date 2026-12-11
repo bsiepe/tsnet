@@ -32,10 +32,11 @@
 #'
 #' @details The simulated data are on the scale that was used for fitting:
 #'   \code{\link{stan_gvar}} z-standardizes the data (or only centers them if
-#'   \code{center_only = TRUE}) and estimates a model without intercepts, and
-#'   the original means and standard deviations are not stored. Simulated
-#'   series therefore have process means of zero and are not transformed back
-#'   to the original scale.
+#'   \code{center_only = TRUE}), and the simulated series are not transformed
+#'   back to the original scale. Each series fluctuates around the drawn
+#'   process means \eqn{\mu}, which are close to zero on this scale. For
+#'   fits from version 0.2.0 or earlier, which did not estimate \eqn{\mu},
+#'   process means of zero are used.
 #'
 #'   If the model was fitted with \code{rmv_overnight = TRUE}, the day
 #'   structure is ignored and a single continuous time series is simulated.
@@ -115,6 +116,7 @@ simulate.tsnet_fit <- function(object,
   beta_draws <- .extract_draws(object, "Beta")
   sigma_draws <- .extract_draws(object, "Sigma")
   n_total <- dim(beta_draws)[1]
+  mu_draws <- .mu_draws(object, n_total, K = dim(beta_draws)[2])
 
   radius <- .draw_radius(beta_draws)
   sigma_chol <- lapply(seq_len(n_total), function(s) {
@@ -158,14 +160,17 @@ simulate.tsnet_fit <- function(object,
     Beta <- .draw_matrix(beta_draws, s)
     Sigma <- .symmetrize(.draw_matrix(sigma_draws, s))
     dimnames(Beta) <- dimnames(Sigma) <- list(cnames, cnames)
+    mu <- mu_draws[s, ]
     if (stationary[s]) {
-      return(simulate_gvar(Beta, Sigma, n_t = n_t, ...))
+      return(simulate_gvar(Beta, Sigma, n_t = n_t, mu = mu, ...))
     }
-    Y <- as.data.frame(.sim_var(Beta, sigma_chol[[s]], n_t))
+    # deviations from mu follow the VAR
+    deviations <- .sim_var(Beta, sigma_chol[[s]], n_t)
+    Y <- as.data.frame(sweep(deviations, 2, mu, "+"))
     if (!is.null(cnames)) {
       colnames(Y) <- cnames
     }
-    attr(Y, "truth") <- list(Beta = Beta, Sigma = Sigma, mu = rep(0, ncol(Y)))
+    attr(Y, "truth") <- list(Beta = Beta, Sigma = Sigma, mu = mu)
     Y
   })
 
@@ -189,6 +194,30 @@ simulate.tsnet_fit <- function(object,
 # draws in stan orientation: [draw, row, column] with rows of Beta as outcomes
 .extract_draws <- function(fit, par) {
   rstan::extract(fit$stan_fit, pars = par)[[par]]
+}
+
+# [draw, variable]. fits from tsnet 0.2.0 or earlier have no mu, which
+# corresponds to process means of zero
+.mu_draws <- function(fit, n_draws, K) {
+  if (!"mu" %in% .model_pars(fit)) {
+    return(matrix(0, nrow = n_draws, ncol = K))
+  }
+  if (!"mu" %in% .saved_pars(fit)) {
+    stop(
+      "The fit contains no draws of 'mu'. Refit the model without excluding ",
+      "'mu' from the saved parameters."
+    )
+  }
+  matrix(.extract_draws(fit, "mu"), nrow = n_draws, ncol = K)
+}
+
+# parameters declared in the stan model, and those whose draws were saved
+.model_pars <- function(fit) {
+  fit$stan_fit@model_pars
+}
+
+.saved_pars <- function(fit) {
+  fit$stan_fit@sim$pars_oi
 }
 
 # NA for draws with non-finite values

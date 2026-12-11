@@ -100,14 +100,24 @@
 #'
 #'   Let \eqn{Y} be a matrix with \eqn{n} rows and \eqn{p} columns, where \eqn{n_t} is the
 #'   number of time points and \eqn{p} is the number of variables. The GVAR model is
-#'   given by the following equations: \deqn{Y_t = B* Y_{t-1} + \zeta_t}
-#'   \deqn{\zeta_t \sim  N(0, \Sigma)} where \eqn{B} is a \eqn{p \times p} matrix of VAR
+#'   given by the following equations: \deqn{Y_t - \mu = B (Y_{t-1} - \mu) + \zeta_t}
+#'   \deqn{\zeta_t \sim  N(0, \Sigma)} where \eqn{\mu} is a vector of
+#'   process means, \eqn{B} is a \eqn{p \times p} matrix of VAR
 #'   coefficients between variables \eqn{i} and \eqn{j} (\eqn{\beta_{ij}}), \eqn{\zeta_t} contains the
 #'   innovations at time point \eqn{t}, and \eqn{\Sigma} is a \eqn{p \times p} covariance matrix.
 #'   The inverse of \eqn{\Sigma} is the precision matrix, which is used to obtain the
 #'   partial correlations between variables (\eqn{\rho_{ij}}). The model setup is
 #'   explained in more detail in Siepe, Kloft & Heck (2023)
 #'   <doi:10.31234/osf.io/uwfjc>.
+#'
+#'   The data are shifted by the observed mean of each variable (and scaled
+#'   by its observed standard deviation unless \code{center_only = TRUE})
+#'   before fitting. The process means \eqn{\mu} are estimated on this scale,
+#'   so their uncertainty is taken into account in the other parameters.
+#'   Strictly, \eqn{\mu} is the value the process returns to; it is the
+#'   long-run mean only if \eqn{B} is stationary (see
+#'   \code{\link{check_eigen}}). Versions up to 0.2.0 did not estimate
+#'   \eqn{\mu} and treated the observed means as the process means instead.
 #'
 #'   \bold{Time Structure}
 #'
@@ -132,6 +142,15 @@
 #'   user can specify a different prior distribution by a matrix
 #'   \code{prior_Beta_loc} and a matrix \code{prior_Beta_scale} with the same dimensions
 #'   as \eqn{B}.
+#'
+#'   For the process means, we use a normal prior on each element:
+#'   \deqn{\mu_i \sim N(PriorMuLoc_i, PriorMuScale_i)} The vectors
+#'   \code{prior_Mu_loc} and \code{prior_Mu_scale} are given in observed
+#'   standard deviations of each variable, relative to its observed mean. The
+#'   default of 0 and 1 is therefore centered at the observed mean with a
+#'   prior standard deviation of one observed standard deviation. Unlike the
+#'   other priors, this also holds with \code{center_only = TRUE}. For
+#'   prior-only fits, the values are used as given.
 #'
 #'
 #'   Both a Lewandowski-Kurowicka-Joe (LKJ) and an Inverse-Wishart (IW)
@@ -267,21 +286,36 @@ stan_gvar <- function(data,
   if (prior_only && method == "variational") {
     stop("'prior_only = TRUE' is only available for method = \"sampling\".")
   }
+  # non-numeric data fail later with their own error
+  if (!prior_only && is.numeric(as.matrix(data))) {
+    constant <- which(apply(data, MARGIN = 2, stats::sd) == 0)
+    if (length(constant) > 0) {
+      stop(
+        "Each variable must vary over time. Constant column(s): ",
+        paste(constant, collapse = ", "), "."
+      )
+    }
+  }
 
+  # the prior on mu is given in observed SDs. sd_in_model_units converts it to
+  # the units of the model data, which differ only with center_only
   if (prior_only) {
     # the likelihood is skipped, so only the dimensions of the data matter.
     # this also allows constant placeholder data
     Y <- matrix(0, nrow(data), ncol(data), dimnames = dimnames(data))
     data_center <- NULL
     data_scale <- NULL
+    sd_in_model_units <- rep(1, ncol(data))
   } else if (isTRUE(center_only)) {
     Y <- apply(data, MARGIN = 2, scale, center = TRUE, scale = FALSE)
     data_center <- colMeans(data)
     data_scale <- rep(1, ncol(data))
+    sd_in_model_units <- apply(data, MARGIN = 2, stats::sd)
   } else {
     Y <- apply(data, MARGIN = 2, scale, center = TRUE, scale = TRUE)
     data_center <- colMeans(data)
     data_scale <- apply(data, MARGIN = 2, stats::sd)
+    sd_in_model_units <- rep(1, ncol(data))
   }
 
   K <- ncol(data)
@@ -317,6 +351,7 @@ stan_gvar <- function(data,
       )
     }
     priors <- modifyList(default_priors, priors)
+    .check_priors(priors, K)
   } else {
     priors <- default_priors
   }
@@ -354,6 +389,8 @@ stan_gvar <- function(data,
       prior_Rho_scale = priors$prior_Rho_scale,
       prior_Beta_loc = priors$prior_Beta_loc,
       prior_Beta_scale = priors$prior_Beta_scale,
+      prior_Mu_loc = priors$prior_Mu_loc * sd_in_model_units,
+      prior_Mu_scale = priors$prior_Mu_scale * sd_in_model_units,
       prior_Eta = priors$prior_Eta,
       ahead = ahead,
       Y_future = matrix(0, nrow = ahead, ncol = K),
@@ -380,6 +417,8 @@ stan_gvar <- function(data,
       has_prev = has_prev,
       prior_Beta_loc = priors$prior_Beta_loc,
       prior_Beta_scale = priors$prior_Beta_scale,
+      prior_Mu_loc = priors$prior_Mu_loc * sd_in_model_units,
+      prior_Mu_scale = priors$prior_Mu_scale * sd_in_model_units,
       prior_S = priors$prior_S,
       prior_delta = prior_delta,
       ahead = ahead,

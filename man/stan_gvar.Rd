@@ -146,14 +146,24 @@ This function fits a Bayesian GVAR model to the provided data
 
   Let \eqn{Y} be a matrix with \eqn{n} rows and \eqn{p} columns, where \eqn{n_t} is the
   number of time points and \eqn{p} is the number of variables. The GVAR model is
-  given by the following equations: \deqn{Y_t = B* Y_{t-1} + \zeta_t}
-  \deqn{\zeta_t \sim  N(0, \Sigma)} where \eqn{B} is a \eqn{p \times p} matrix of VAR
+  given by the following equations: \deqn{Y_t - \mu = B (Y_{t-1} - \mu) + \zeta_t}
+  \deqn{\zeta_t \sim  N(0, \Sigma)} where \eqn{\mu} is a vector of
+  process means, \eqn{B} is a \eqn{p \times p} matrix of VAR
   coefficients between variables \eqn{i} and \eqn{j} (\eqn{\beta_{ij}}), \eqn{\zeta_t} contains the
   innovations at time point \eqn{t}, and \eqn{\Sigma} is a \eqn{p \times p} covariance matrix.
   The inverse of \eqn{\Sigma} is the precision matrix, which is used to obtain the
   partial correlations between variables (\eqn{\rho_{ij}}). The model setup is
   explained in more detail in Siepe, Kloft & Heck (2023)
   <doi:10.31234/osf.io/uwfjc>.
+
+  The data are shifted by the observed mean of each variable (and scaled
+  by its observed standard deviation unless \code{center_only = TRUE})
+  before fitting. The process means \eqn{\mu} are estimated on this scale,
+  so their uncertainty is taken into account in the other parameters.
+  Strictly, \eqn{\mu} is the value the process returns to; it is the
+  long-run mean only if \eqn{B} is stationary (see
+  \code{\link{check_eigen}}). Versions up to 0.2.0 did not estimate
+  \eqn{\mu} and treated the observed means as the process means instead.
 
   \bold{Time Structure}
 
@@ -178,6 +188,15 @@ This function fits a Bayesian GVAR model to the provided data
   user can specify a different prior distribution by a matrix
   \code{prior_Beta_loc} and a matrix \code{prior_Beta_scale} with the same dimensions
   as \eqn{B}.
+
+  For the process means, we use a normal prior on each element:
+  \deqn{\mu_i \sim N(PriorMuLoc_i, PriorMuScale_i)} The vectors
+  \code{prior_Mu_loc} and \code{prior_Mu_scale} are given in observed
+  standard deviations of each variable, relative to its observed mean. The
+  default of 0 and 1 is therefore centered at the observed mean with a
+  prior standard deviation of one observed standard deviation. Unlike the
+  other priors, this also holds with \code{center_only = TRUE}. For
+  prior-only fits, the values are used as given.
 
 
   Both a Lewandowski-Kurowicka-Joe (LKJ) and an Inverse-Wishart (IW)

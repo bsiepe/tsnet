@@ -8,11 +8,13 @@
 #'
 #' @param K Number of variables in the model.
 #' @param ... Named priors that replace the defaults. Possible names are
-#'   \code{prior_Beta_loc}, \code{prior_Beta_scale}, \code{prior_Rho_loc},
-#'   \code{prior_Rho_scale}, \code{prior_Rho_marginal}, \code{prior_S}, and
-#'   \code{prior_Eta}. See the section on priors in \code{\link{stan_gvar}}
-#'   for their meaning. For matrices of temporal coefficients, rows are
-#'   outcomes and columns are lagged predictors.
+#'   \code{prior_Beta_loc}, \code{prior_Beta_scale}, \code{prior_Mu_loc},
+#'   \code{prior_Mu_scale}, \code{prior_Rho_loc}, \code{prior_Rho_scale},
+#'   \code{prior_Rho_marginal}, \code{prior_S}, and \code{prior_Eta}. See
+#'   the section on priors in \code{\link{stan_gvar}} for their meaning. For
+#'   matrices of temporal coefficients, rows are outcomes and columns are
+#'   lagged predictors. \code{prior_Mu_loc} and \code{prior_Mu_scale} are
+#'   vectors with one element per variable.
 #'
 #' @return A named list of priors that can be passed to the \code{priors}
 #'   argument of \code{\link{stan_gvar}}.
@@ -53,6 +55,8 @@ gvar_priors <- function(K, ...) {
   list(
     prior_Beta_loc = matrix(rep(0, K * K), nrow = K, ncol = K),
     prior_Beta_scale = matrix(rep(0.5, K * K), nrow = K, ncol = K),
+    prior_Mu_loc = rep(0, K),
+    prior_Mu_scale = rep(1, K),
     prior_Rho_loc = matrix(rep(0.5, K * K), nrow = K, ncol = K),
     prior_Rho_scale = matrix(rep(2, K * K), nrow = K, ncol = K),
     prior_Rho_marginal = 0.25,
@@ -85,6 +89,14 @@ gvar_priors <- function(K, ...) {
       stop("'", nm, "' must be a finite numeric ", K, " x ", K, " matrix.")
     }
   }
+  for (nm in c("prior_Mu_loc", "prior_Mu_scale")) {
+    x <- priors[[nm]]
+    # a matrix would keep its dimensions in the stan data
+    if (!is.numeric(x) || !is.null(dim(x)) || length(x) != K ||
+      !all(is.finite(x))) {
+      stop("'", nm, "' must be a finite numeric vector of length ", K, ".")
+    }
+  }
   for (nm in c("prior_Rho_marginal", "prior_Eta")) {
     x <- priors[[nm]]
     if (!is.numeric(x) || length(x) != 1 || is.na(x)) {
@@ -94,6 +106,9 @@ gvar_priors <- function(K, ...) {
   # a scale of zero fixes a temporal coefficient at its location
   if (any(priors$prior_Beta_scale < 0)) {
     stop("'prior_Beta_scale' must not be negative.")
+  }
+  if (any(priors$prior_Mu_scale <= 0)) {
+    stop("'prior_Mu_scale' must be positive.")
   }
   # the models only use the upper triangle of the matrices for Rho
   upper <- upper.tri(diag(K))

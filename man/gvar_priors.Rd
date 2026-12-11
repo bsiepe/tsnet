@@ -10,11 +10,13 @@ gvar_priors(K, ...)
 \item{K}{Number of variables in the model.}
 
 \item{...}{Named priors that replace the defaults. Possible names are
-\code{prior_Beta_loc}, \code{prior_Beta_scale}, \code{prior_Rho_loc},
-\code{prior_Rho_scale}, \code{prior_Rho_marginal}, \code{prior_S}, and
-\code{prior_Eta}. See the section on priors in \code{\link{stan_gvar}}
-for their meaning. For matrices of temporal coefficients, rows are
-outcomes and columns are lagged predictors.}
+\code{prior_Beta_loc}, \code{prior_Beta_scale}, \code{prior_Mu_loc},
+\code{prior_Mu_scale}, \code{prior_Rho_loc}, \code{prior_Rho_scale},
+\code{prior_Rho_marginal}, \code{prior_S}, and \code{prior_Eta}. See
+the section on priors in \code{\link{stan_gvar}} for their meaning. For
+matrices of temporal coefficients, rows are outcomes and columns are
+lagged predictors. \code{prior_Mu_loc} and \code{prior_Mu_scale} are
+vectors with one element per variable.}
 }
 \value{
 A named list of priors that can be passed to the \code{priors}

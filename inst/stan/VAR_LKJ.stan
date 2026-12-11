@@ -8,6 +8,8 @@ data {
   // Priors
   matrix[K,K] prior_Beta_loc; // locations for priors on Beta matrix
   matrix[K,K] prior_Beta_scale;  // scales for priors on Beta matrix
+  vector[K] prior_Mu_loc; // locations for priors on the process means
+  vector<lower=0>[K] prior_Mu_scale; // scales for priors on the process means
   matrix[K,K] prior_Rho_loc;  // locations for priors on partial correlations
   matrix[K,K] prior_Rho_scale;   // scales for priors on partial correlations
   int<lower=1> prior_Eta; // prior for LKJ
@@ -19,6 +21,9 @@ parameters {
   matrix[K,K] Beta_raw; //
   //real mu_Beta;
   //real<lower=0> sigma_Beta;
+
+  // Process means
+  vector[K] mu;
 
   // Contemporaneous
   cholesky_factor_corr[K] L_Theta;
@@ -53,6 +58,7 @@ transformed parameters{
 model {
   // Priors
   target+=   std_normal_lpdf(to_vector(Beta_raw));    // prior on Beta
+  target += normal_lpdf(mu | prior_Mu_loc, prior_Mu_scale); // prior on mu
 
 
   target+= lkj_corr_cholesky_lpdf(L_Theta | prior_Eta);
@@ -72,8 +78,8 @@ model {
     // Cholesky decomposition of the covariance matrix
     matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
     for(t in 2:T){
-      vector[K] mu = Beta * Y[t-1,];
-      target += multi_normal_cholesky_lpdf(Y[t,] | mu, Sigma_chol);
+      vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
+      target += multi_normal_cholesky_lpdf(Y[t,] | cond_mean, Sigma_chol);
     }
   }
 }
@@ -84,8 +90,8 @@ generated quantities{
     // Cholesky decomposition of the covariance matrix
     matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
     for(t in 2:T){
-      vector[K] mu = Beta * Y[t-1,];
-      log_lik[t-1] = multi_normal_cholesky_lpdf(Y[t, ] | mu, Sigma_chol);
+      vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
+      log_lik[t-1] = multi_normal_cholesky_lpdf(Y[t, ] | cond_mean, Sigma_chol);
     }
   }
 }

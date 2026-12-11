@@ -120,6 +120,50 @@ test_that("the _beep models skip the transitions marked in R", {
 })
 
 
+test_that("the prior on mu is in observed SDs, also with center_only", {
+  data(ts_data)
+  example_data <- ts_data[1:100, 1:3]
+  # in raw units, a prior SD of 1 would fix mu of this variable near 0
+  example_data[, 1] <- 100 * example_data[, 1]
+  sd_1 <- sd(example_data[, 1])
+
+  for (center_only in c(FALSE, TRUE)) {
+    # LKJ, because the default IW prior is in model data units and would
+    # also shrink the innovation variance of variable 1 with center_only
+    fit <- suppressWarnings(stan_gvar(example_data,
+      center_only = center_only, cov_prior = "LKJ",
+      n_chains = 1, iter_warmup = 200, iter_sampling = 200, refresh = 0,
+      seed = 1
+    ))
+    expect_equal(fit$stan_fit@mode, 0L)
+    mu_draws <- rstan::extract(fit$stan_fit, "mu")$mu
+    expect_equal(dim(mu_draws), c(200, 3))
+    # the data are shifted by the observed means, so mu is close to 0
+    unit <- if (center_only) sd_1 else 1
+    expect_lt(abs(mean(mu_draws[, 1])), 0.5 * unit)
+    # an OLS VAR(1) of these data gives a standard error of mu of 0.13
+    # observed SDs. without the conversion, the prior SD of 1 raw unit would
+    # cap the posterior SD at about 0.01 observed SDs with center_only
+    expect_gt(sd(mu_draws[, 1]), 0.07 * unit)
+    expect_lt(sd(mu_draws[, 1]), 0.3 * unit)
+  }
+})
+
+test_that("stan_gvar rejects invalid priors and constant variables", {
+  data(ts_data)
+  example_data <- ts_data[1:50, 1:3]
+  expect_error(
+    stan_gvar(example_data, priors = list(prior_Mu_loc = c(1, 2))),
+    "vector of length 3"
+  )
+  expect_error(
+    stan_gvar(example_data, priors = list(prior_Rho_marginal = 0.7)),
+    "at most 0.5"
+  )
+  example_data[, 2] <- 1
+  expect_error(stan_gvar(example_data, center_only = TRUE), "column(s): 2", fixed = TRUE)
+})
+
 test_that("stan_gvar accepts custom priors",{
   data(ts_data)
   example_data <- ts_data[1:100,1:3]

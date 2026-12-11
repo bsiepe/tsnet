@@ -65,7 +65,7 @@ test_that("prior_only fits sample from the prior", {
 
   for (cov_prior in c("IW", "LKJ")) {
     fit <- suppressWarnings(stan_gvar(example_data,
-      priors = list(prior_Beta_loc = loc),
+      priors = list(prior_Beta_loc = loc, prior_Mu_loc = c(1, 0, -1)),
       cov_prior = cov_prior,
       n_chains = 1,
       iter_sampling = 500,
@@ -80,6 +80,9 @@ test_that("prior_only fits sample from the prior", {
     # prior sd is 0.5, the data would pull estimates towards much less
     expect_lt(max(abs(apply(beta_draws, c(2, 3), mean) - loc)), 0.12)
     expect_lt(max(abs(apply(beta_draws, c(2, 3), sd) - 0.5)), 0.12)
+    mu_draws <- rstan::extract(fit$stan_fit, "mu")$mu
+    expect_lt(max(abs(colMeans(mu_draws) - c(1, 0, -1))), 0.2)
+    expect_lt(max(abs(apply(mu_draws, 2, sd) - 1)), 0.2)
   }
 
   expect_output(print(fit), "prior-only fit")
