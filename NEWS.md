@@ -64,6 +64,13 @@
   variable around its observed mean, also with `center_only = TRUE`.
 * `stan_gvar()` now checks the `priors` like `gvar_priors()` does, and stops
   with an error for constant variables.
+* With `center_only = TRUE` and `cov_prior = "IW"`, `prior_S` is now given
+  in observed standard deviations, as for standardized data, and converted
+  to the units of the data. Before, the default `prior_S = I` was used in
+  raw units, which strongly shrank the innovation variances of variables
+  with a variance far above 1 (for a variable on a scale of 100, the
+  innovation SD to about a third), making the posteriors too narrow. Results
+  of such fits change.
 * `simulate()` for `tsnet_fit` objects simulates around the drawn process
   means.
 

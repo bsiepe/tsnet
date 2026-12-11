@@ -195,7 +195,7 @@ This function fits a Bayesian GVAR model to the provided data
   standard deviations of each variable, relative to its observed mean. The
   default of 0 and 1 is therefore centered at the observed mean with a
   prior standard deviation of one observed standard deviation. Unlike the
-  other priors, this also holds with \code{center_only = TRUE}. For
+  priors on \eqn{B}, this also holds with \code{center_only = TRUE}. For
   prior-only fits, the values are used as given.
 
 
@@ -270,7 +270,15 @@ This function fits a Bayesian GVAR model to the provided data
   prior standard deviation of 0.5. Values have to be larger than 0 and at
   most 0.5.
   Additionally, the user can specify a \code{prior_S} parameter to set a different
-  scale matrix.
+  scale matrix. Like the prior on the process means, \code{prior_S} refers
+  to variables in units of their observed standard deviations, also with
+  \code{center_only = TRUE}. In that case, it is converted to the units of
+  the data, which does not change the prior on the partial correlations.
+  Versions up to 0.2.0 used \code{prior_S} in the units of the data, which
+  strongly shrank the innovation variances of variables with a variance
+  far above 1. As with the default standardization, the scale of these
+  priors therefore depends on the observed standard deviations of the
+  data.
 
   \bold{Sampling}
   The model can be fitted using either MCMC sampling or variational
