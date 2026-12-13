@@ -69,6 +69,49 @@ gvar_priors <- function(K, ...) {
   setdiff(names(priors), c(names(.default_priors(K)), ""))
 }
 
+# Priors are given for standardized variables. With center_only, the
+# model data keep their units, and sd holds the observed SDs in these units
+# (1 otherwise): 
+# Beta[i, j] scales with sd_i / sd_j, mu with sd_i, and the
+# precision Theta with 1 / (sd_i sd_j). 
+# If Theta is IW(nu, S) for standardized variables, it is 
+# IW(nu, D^-1 S D^-1) with D = diag(sd) in
+# model units, so the prior on the partial correlations does not change
+.priors_in_model_units <- function(priors, sd) {
+  beta_ratio <- outer(sd, sd, "/")
+  utils::modifyList(priors, list(
+    prior_Beta_loc = priors$prior_Beta_loc * beta_ratio,
+    prior_Beta_scale = priors$prior_Beta_scale * beta_ratio,
+    prior_Mu_loc = priors$prior_Mu_loc * sd,
+    prior_Mu_scale = priors$prior_Mu_scale * sd,
+    prior_S = priors$prior_S / outer(sd, sd)
+  ))
+}
+
+# Fits from tsnet 0.2.0 or earlier do not store sd_in_model_units. Their
+# stored data are centered, and standardized unless center_only was used.
+# Without stored data, the SDs are only known if the data were standardized
+.fit_sd_in_model_units <- function(fit) {
+  args <- fit$arguments
+  if (!is.null(args$sd_in_model_units)) {
+    return(args$sd_in_model_units)
+  }
+  if (isTRUE(args$prior_only)) {
+    return(rep(1, args$p))
+  }
+  if (!is.null(args$data)) {
+    return(apply(args$data, MARGIN = 2, stats::sd))
+  }
+  if (is.null(args$fn_args$center_only) || isFALSE(args$fn_args$center_only)) {
+    return(rep(1, args$p))
+  }
+  stop(
+    "This fit was created with an older version of tsnet and ",
+    "'center_only = TRUE' and does not contain its data, so the standard ",
+    "deviations needed to convert the priors are unknown. Refit the model."
+  )
+}
+
 # a beta shape parameter below 1 puts a pole at a partial correlation of -1 or 1
 .unbounded_rho_prior <- function(priors) {
   loc <- priors$prior_Rho_loc
@@ -155,9 +198,9 @@ gvar_priors <- function(K, ...) {
 #'
 #' @details The independent normal priors used by \code{\link{stan_gvar}}
 #'   ignore posterior correlations between coefficients and deviations of the
-#'   posterior from normality. The coefficients refer to standardized data
-#'   (unless \code{center_only = TRUE} was used), which should be kept in mind
-#'   if the variances of the variables differ between data sets.
+#'   posterior from normality. Like all priors of \code{\link{stan_gvar}},
+#'   the returned priors refer to standardized variables. For fits with
+#'   \code{center_only = TRUE}, the posterior is converted accordingly.
 #'
 #' @return A list with the matrices \code{prior_Beta_loc} and
 #'   \code{prior_Beta_scale}. Rows are outcomes and columns are lagged
@@ -194,9 +237,13 @@ priors_from_fit <- function(fit, inflate = 1, min_scale = 0.05) {
     !isTRUE(min_scale > 0)) {
     stop("'min_scale' must be a single positive number.")
   }
+  # back to standardized variables, the units of all priors
+  sd <- .fit_sd_in_model_units(fit)
+  beta_ratio <- outer(sd, sd, "/")
   beta_draws <- .extract_draws(fit, "Beta")
-  loc <- apply(beta_draws, c(2, 3), mean)
-  scale <- pmax(apply(beta_draws, c(2, 3), stats::sd) * inflate, min_scale)
+  loc <- apply(beta_draws, c(2, 3), mean) / beta_ratio
+  scale <- apply(beta_draws, c(2, 3), stats::sd) / beta_ratio
+  scale <- pmax(scale * inflate, min_scale)
   cnames <- fit$arguments$cnames
   dimnames(loc) <- dimnames(scale) <- list(cnames, cnames)
   list(prior_Beta_loc = loc, prior_Beta_scale = scale)
