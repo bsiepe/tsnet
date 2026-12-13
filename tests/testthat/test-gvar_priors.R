@@ -85,9 +85,48 @@ test_that("stan_gvar warns about unknown priors", {
   )
 })
 
-fake_fit <- function(cnames = c("a", "b", "c")) {
+test_that(".priors_in_model_units converts priors for center_only", {
+  priors <- gvar_priors(2,
+    prior_Beta_loc = matrix(c(0.3, 0.1, 0.2, 0.4), 2),
+    prior_Mu_loc = c(1, -1)
+  )
+  # standardized data and prior-only fits
+  expect_identical(.priors_in_model_units(priors, c(1, 1)), priors)
+
+  sd <- c(10, 0.5)
+  converted <- .priors_in_model_units(priors, sd)
+  # Beta[i, j] is the change in variable i per unit of lagged variable j
+  expect_equal(converted$prior_Beta_loc[1, 2], 0.2 * 10 / 0.5)
+  expect_equal(converted$prior_Beta_scale[2, 1], 0.5 * 0.5 / 10)
+  expect_equal(diag(converted$prior_Beta_loc), diag(priors$prior_Beta_loc))
+  expect_equal(converted$prior_Mu_loc, c(10, -0.5))
+  expect_equal(converted$prior_Mu_scale, c(10, 0.5))
+  expect_equal(converted$prior_S, diag(1 / sd^2))
+  # partial correlations do not depend on the units
+  expect_identical(converted$prior_Rho_loc, priors$prior_Rho_loc)
+  expect_identical(converted$prior_Rho_marginal, priors$prior_Rho_marginal)
+})
+
+test_that(".fit_sd_in_model_units also works for old fits", {
+  expect_equal(
+    .fit_sd_in_model_units(list(arguments = list(sd_in_model_units = c(2, 3)))),
+    c(2, 3)
+  )
+  # stored data of older fits are centered, and only centered with center_only
+  data <- cbind(c(-10, 0, 10), c(-1, 0, 1))
+  old_fit <- list(arguments = list(p = 2, data = data))
+  expect_equal(.fit_sd_in_model_units(old_fit), c(10, 1))
+  old_fit$arguments$prior_only <- TRUE
+  expect_equal(.fit_sd_in_model_units(old_fit), c(1, 1))
+  expect_equal(.fit_sd_in_model_units(list(arguments = list(p = 2))), c(1, 1))
+})
+
+fake_fit <- function(cnames = c("a", "b", "c"), sd = NULL) {
   structure(
-    list(stan_fit = NULL, arguments = list(n_t = 40, cnames = cnames)),
+    list(
+      stan_fit = NULL,
+      arguments = list(n_t = 40, p = 3, cnames = cnames, sd_in_model_units = sd)
+    ),
     class = c("tsnet_fit", "list")
   )
 }
@@ -119,6 +158,21 @@ test_that("priors_from_fit returns moments in Stan orientation", {
 
   # usable as input for gvar_priors
   expect_no_error(do.call(gvar_priors, c(list(K = 3), priors)))
+})
+
+test_that("priors_from_fit returns priors for standardized variables", {
+  # a center_only fit in which variable 1 has an SD of 10 and the others 1
+  draws <- array(0.2, c(100, 3, 3))
+  draws[, 1, 2] <- rnorm(100, mean = 5, sd = 1)
+  local_mocked_bindings(.extract_draws = function(fit, par) draws)
+
+  priors <- priors_from_fit(fake_fit(sd = c(10, 1, 1)), min_scale = 0.001)
+
+  # Beta[1, 2] in model units is the standardized value times 10 / 1
+  expect_equal(priors$prior_Beta_loc[1, 2], mean(draws[, 1, 2]) / 10)
+  expect_equal(priors$prior_Beta_scale[1, 2], sd(draws[, 1, 2]) / 10)
+  expect_equal(priors$prior_Beta_loc[2, 1], 0.2 * 10)
+  expect_equal(priors$prior_Beta_loc[2, 3], 0.2)
 })
 
 test_that("priors_from_fit validates its input", {

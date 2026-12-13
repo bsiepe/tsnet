@@ -168,6 +168,33 @@ test_that("the IW prior does not shrink large raw variances", {
   expect_lt(innov_sd_1, 1.1)
 })
 
+test_that("center_only and standardized fits agree after conversion", {
+  data(ts_data)
+  example_data <- ts_data[1:100, 1:3]
+  # in raw units, the default prior on the effects of variable 2 and 3 on
+  # variable 1 would shrink them towards 0
+  example_data[, 1] <- 100 * example_data[, 1]
+  sds <- apply(example_data, 2, sd)
+
+  beta_means <- function(center_only) {
+    fit <- suppressWarnings(stan_gvar(example_data,
+      center_only = center_only,
+      n_chains = 1, iter_warmup = 300, iter_sampling = 300, refresh = 0,
+      seed = 1
+    ))
+    expected_sd <- if (center_only) sds else rep(1, 3)
+    expect_equal(fit$arguments$sd_in_model_units, expected_sd,
+      ignore_attr = TRUE
+    )
+    apply(rstan::extract(fit$stan_fit, "Beta")$Beta, c(2, 3), mean)
+  }
+  standardized <- beta_means(FALSE)
+  # Beta[i, j] in original units is the standardized value times sd_i / sd_j
+  raw <- beta_means(TRUE) / outer(sds, sds, "/")
+  # same posterior up to Monte Carlo error (posterior SDs are about 0.1)
+  expect_lt(max(abs(raw - standardized)), 0.05)
+})
+
 test_that("stan_gvar rejects invalid priors and constant variables", {
   data(ts_data)
   example_data <- ts_data[1:50, 1:3]

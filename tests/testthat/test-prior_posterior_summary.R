@@ -57,6 +57,22 @@ test_that("prior_posterior_summary summarizes all edges", {
   expect_equal(pcor$contraction, rep(0.96, 3), tolerance = 0.05)
 })
 
+test_that("prior_posterior_summary converts the prior for center_only", {
+  local_mocked_bindings(.extract_draws = summary_draws)
+  fit <- summary_fit()
+  # variable a has an SD of 2 in the units of the data
+  fit$arguments$sd_in_model_units <- c(2, 1, 1)
+  res <- prior_posterior_summary(fit)
+  temporal <- res[res$type == "temporal", ]
+
+  # the prior SD of 0.5 for standardized variables, times sd_to / sd_from
+  edge <- temporal[temporal$from == "b" & temporal$to == "a", ]
+  expect_equal(edge$prior_sd, 0.5 * 2)
+  reverse <- temporal[temporal$from == "a" & temporal$to == "b", ]
+  expect_equal(reverse$prior_sd, 0.5 / 2)
+  expect_equal(temporal$prior_sd[temporal$from == temporal$to], rep(0.5, 3))
+})
+
 test_that("prior_posterior_summary works without a prior-only fit", {
   local_mocked_bindings(.extract_draws = summary_draws)
   res <- prior_posterior_summary(summary_fit())
