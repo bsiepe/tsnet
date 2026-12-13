@@ -62,13 +62,15 @@ prior_posterior_summary <- function(fit, prior_fit = NULL) {
   }
 
   beta_draws <- .extract_draws(fit, "Beta")
+  # the posterior is in the units of the model data, see center_only
+  model_priors <- .priors_in_model_units(priors, .fit_sd_in_model_units(fit))
   # rows of Beta are outcomes, columns are lagged predictors
   temporal <- data.frame(
     type = "temporal",
     from = cnames[as.vector(col(diag(K)))],
     to = cnames[as.vector(row(diag(K)))],
-    prior_mean = as.vector(priors$prior_Beta_loc),
-    prior_sd = as.vector(priors$prior_Beta_scale),
+    prior_mean = as.vector(model_priors$prior_Beta_loc),
+    prior_sd = as.vector(model_priors$prior_Beta_scale),
     post_mean = as.vector(apply(beta_draws, c(2, 3), mean)),
     post_sd = as.vector(apply(beta_draws, c(2, 3), stats::sd))
   )

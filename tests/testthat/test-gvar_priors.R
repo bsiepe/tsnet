@@ -118,7 +118,12 @@ test_that(".fit_sd_in_model_units also works for old fits", {
   expect_equal(.fit_sd_in_model_units(old_fit), c(10, 1))
   old_fit$arguments$prior_only <- TRUE
   expect_equal(.fit_sd_in_model_units(old_fit), c(1, 1))
-  expect_equal(.fit_sd_in_model_units(list(arguments = list(p = 2))), c(1, 1))
+
+  # without stored data, the SDs are only known for standardized data
+  no_data <- list(arguments = list(p = 2, fn_args = list(center_only = FALSE)))
+  expect_equal(.fit_sd_in_model_units(no_data), c(1, 1))
+  no_data$arguments$fn_args$center_only <- TRUE
+  expect_error(.fit_sd_in_model_units(no_data), "standard deviations")
 })
 
 fake_fit <- function(cnames = c("a", "b", "c"), sd = NULL) {
