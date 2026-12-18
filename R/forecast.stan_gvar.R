@@ -125,21 +125,25 @@ forecast.stan_gvar <- function(fitobj,
     }
 
     args <- m$arguments$fn_args
-    prior_delta <- (1 / m$arguments$priors$prior_Rho_marginal) - 1
+    priors <- .priors_in_model_units(
+      m$arguments$priors, .fit_sd_in_model_units(m)
+    )
+    prior_delta <- (1 / priors$prior_Rho_marginal) - 1
 
     standat <- list(Y = as.matrix(m$arguments$data),
                     K = m$arguments$p,
                     "T" = m$arguments$n_t,
                     beep = eval(args$beep),
                     has_prev = .fit_has_prev(m),
-                    prior_Beta_loc = m$arguments$priors$prior_Beta_loc,
-                    prior_Beta_scale = m$arguments$priors$prior_Beta_scale,
-                    prior_Mu_loc = m$arguments$priors$prior_Mu_loc,
-                    prior_Mu_scale = m$arguments$priors$prior_Mu_scale,
-                    prior_Rho_loc = m$arguments$priors$prior_Rho_loc,
-                    prior_Rho_scale = m$arguments$priors$prior_Rho_scale,
-                    prior_Eta = m$arguments$priors$prior_Eta,
-                    prior_S = m$arguments$priors$prior_S,
+                    prior_Beta_loc = priors$prior_Beta_loc,
+                    prior_Beta_scale = priors$prior_Beta_scale,
+                    prior_Mu_loc = priors$prior_Mu_loc,
+                    prior_Mu_scale = priors$prior_Mu_scale,
+                    prior_log_sd_loc = priors$prior_log_sd_loc,
+                    prior_Rho_loc = priors$prior_Rho_loc,
+                    prior_Rho_scale = priors$prior_Rho_scale,
+                    prior_Eta = priors$prior_Eta,
+                    prior_S = priors$prior_S,
                     prior_delta = prior_delta,
                     ahead = ahead,
                     Y_future = new_data,

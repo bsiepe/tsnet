@@ -10,3 +10,6 @@ tempfiles/
 src/*.o
 src/*.so
 src/*.dll
+
+.claude
+src/Makevars

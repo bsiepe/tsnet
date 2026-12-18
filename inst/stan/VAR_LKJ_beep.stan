@@ -15,6 +15,7 @@ data {
   matrix[K,K] prior_Rho_loc;  // locations for priors on partial correlations
   matrix[K,K] prior_Rho_scale;   // scales for priors on partial correlations
   int<lower=1> prior_Eta; // prior for LKJ
+  vector[K] prior_log_sd_loc; // location of the prior on sigma_theta
   int<lower=0, upper=1> prior_only; // skip the likelihood?
   // Forecast
   int<lower=0> ahead; // forecasted time points
@@ -72,7 +73,9 @@ model {
   target += normal_lpdf(mu | prior_Mu_loc, prior_Mu_scale); // prior on mu
 
   target+= lkj_corr_cholesky_lpdf(L_Theta | prior_Eta);
-  target+=   student_t_lpdf(sigma_theta | 3,0,2);   // prior on sigma_theta
+  // prior on the log innovation SDs, for standardized variables. with
+  // center_only, the location is shifted to the units of the data
+  target+= student_t_lpdf(sigma_theta | 3, prior_log_sd_loc, 2);
   // Priors on partial correlations
   for(i in 1:K){
     for(j in 1:K){

@@ -54,7 +54,7 @@
   rows of missed beeps or days were dropped, because the rows around such a
   gap are treated as consecutive.
 * `stan_gvar()` now estimates the process means `mu`:
-  `Y[t] - mu = Beta (Y[t-1] - mu) + zeta[t]`. Up to version 0.2.0, the
+  `Y[t] = mu + Beta (Y[t-1] - mu) + zeta[t]`. Up to version 0.2.0, the
   observed means were treated as the process means, so their uncertainty
   was ignored. Results of all models therefore change slightly. The data
   are still shifted by the observed means (and scaled unless
@@ -64,13 +64,15 @@
   variable around its observed mean, also with `center_only = TRUE`.
 * `stan_gvar()` now checks the `priors` like `gvar_priors()` does, and stops
   with an error for constant variables.
-* With `center_only = TRUE` and `cov_prior = "IW"`, `prior_S` is now given
-  in observed standard deviations, as for standardized data, and converted
-  to the units of the data. Before, the default `prior_S = I` was used in
-  raw units, which strongly shrank the innovation variances of variables
-  with a variance far above 1 (for a variable on a scale of 100, the
-  innovation SD to about a third), making the posteriors too narrow. Results
-  of such fits change.
+* With `center_only = TRUE`, all priors now refer to standardized variables
+  and are converted to the units of the data with the observed standard
+  deviations, similar to the autoscaling in `rstanarm`. Before, the priors on
+  `Beta` and `prior_S` were used in raw units, which could strongly shrink
+  effects between variables with different variances and, with
+  `cov_prior = "IW"`, the innovation variances of variables with a variance
+  far above 1. Results of such fits change, and custom priors passed with
+  `center_only = TRUE` are now interpreted as standardized.
+  `priors_from_fit()` and `prior_posterior_summary()` convert accordingly.
 * `simulate()` for `tsnet_fit` objects simulates around the drawn process
   means.
 
