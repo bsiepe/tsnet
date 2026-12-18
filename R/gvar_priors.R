@@ -84,13 +84,16 @@ gvar_priors <- function(K, ...) {
     prior_Beta_scale = priors$prior_Beta_scale * beta_ratio,
     prior_Mu_loc = priors$prior_Mu_loc * sd,
     prior_Mu_scale = priors$prior_Mu_scale * sd,
-    prior_S = priors$prior_S / outer(sd, sd)
+    prior_S = priors$prior_S / outer(sd, sd),
+    # not set by users: the prior on the log innovation SDs of the LKJ
+    # models has location 0 for standardized variables
+    prior_log_sd_loc = log(sd)
   ))
 }
 
 # Fits from tsnet 0.2.0 or earlier do not store sd_in_model_units. Their
-# stored data are centered, and standardized unless center_only was used.
-# Without stored data, the SDs are only known if the data were standardized
+# stored data are centered, and standardized unless center_only was used,
+# so the SDs can be computed from them
 .fit_sd_in_model_units <- function(fit) {
   args <- fit$arguments
   if (!is.null(args$sd_in_model_units)) {
@@ -102,13 +105,10 @@ gvar_priors <- function(K, ...) {
   if (!is.null(args$data)) {
     return(apply(args$data, MARGIN = 2, stats::sd))
   }
-  if (is.null(args$fn_args$center_only) || isFALSE(args$fn_args$center_only)) {
-    return(rep(1, args$p))
-  }
   stop(
-    "This fit was created with an older version of tsnet and ",
-    "'center_only = TRUE' and does not contain its data, so the standard ",
-    "deviations needed to convert the priors are unknown. Refit the model."
+    "This fit was created with an older version of tsnet and does not ",
+    "contain its data, so the standard deviations needed to convert the ",
+    "priors are unknown. Refit the model."
   )
 }
 

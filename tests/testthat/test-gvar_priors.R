@@ -91,7 +91,9 @@ test_that(".priors_in_model_units converts priors for center_only", {
     prior_Mu_loc = c(1, -1)
   )
   # standardized data and prior-only fits
-  expect_identical(.priors_in_model_units(priors, c(1, 1)), priors)
+  unchanged <- .priors_in_model_units(priors, c(1, 1))
+  expect_identical(unchanged[names(priors)], priors)
+  expect_equal(unchanged$prior_log_sd_loc, c(0, 0))
 
   sd <- c(10, 0.5)
   converted <- .priors_in_model_units(priors, sd)
@@ -102,6 +104,8 @@ test_that(".priors_in_model_units converts priors for center_only", {
   expect_equal(converted$prior_Mu_loc, c(10, -0.5))
   expect_equal(converted$prior_Mu_scale, c(10, 0.5))
   expect_equal(converted$prior_S, diag(1 / sd^2))
+  # the log innovation SDs of the LKJ models shift by log(sd)
+  expect_equal(converted$prior_log_sd_loc, log(sd))
   # partial correlations do not depend on the units
   expect_identical(converted$prior_Rho_loc, priors$prior_Rho_loc)
   expect_identical(converted$prior_Rho_marginal, priors$prior_Rho_marginal)
@@ -119,14 +123,12 @@ test_that(".fit_sd_in_model_units also works for old fits", {
   old_fit$arguments$prior_only <- TRUE
   expect_equal(.fit_sd_in_model_units(old_fit), c(1, 1))
 
-  # without stored data, the SDs are only known for standardized data
-  no_data <- list(arguments = list(p = 2, fn_args = list(center_only = FALSE)))
-  expect_equal(.fit_sd_in_model_units(no_data), c(1, 1))
-  no_data$arguments$fn_args$center_only <- TRUE
+  # without stored data, the SDs are unknown
+  no_data <- list(arguments = list(p = 2))
   expect_error(.fit_sd_in_model_units(no_data), "standard deviations")
 })
 
-fake_fit <- function(cnames = c("a", "b", "c"), sd = NULL) {
+fake_fit <- function(cnames = c("a", "b", "c"), sd = rep(1, 3)) {
   structure(
     list(
       stan_fit = NULL,

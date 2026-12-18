@@ -156,8 +156,10 @@
 #'   the priors are converted with the observed standard deviations, similar
 #'   to the autoscaling of priors in rstanarm: location and scale of
 #'   \eqn{\beta_{ij}} are multiplied by \eqn{sd_i / sd_j}, those of
-#'   \eqn{\mu_i} by \eqn{sd_i}, and \code{prior_S} is rescaled such that the
-#'   prior on the partial correlations does not change. The scale of the
+#'   \eqn{\mu_i} by \eqn{sd_i}, \code{prior_S} is rescaled such that the
+#'   prior on the partial correlations does not change, and with
+#'   \code{cov_prior = "LKJ"}, the Student-t prior on the log innovation
+#'   standard deviations is shifted by \eqn{\log(sd_i)}. The scale of the
 #'   priors thus depends on the observed standard deviations, as with the
 #'   default standardization. Prior-only fits use the values as given.
 #'
@@ -404,6 +406,7 @@ stan_gvar <- function(data,
       prior_Beta_scale = model_priors$prior_Beta_scale,
       prior_Mu_loc = model_priors$prior_Mu_loc,
       prior_Mu_scale = model_priors$prior_Mu_scale,
+      prior_log_sd_loc = model_priors$prior_log_sd_loc,
       prior_Eta = priors$prior_Eta,
       ahead = ahead,
       Y_future = matrix(0, nrow = ahead, ncol = K),

@@ -71,6 +71,12 @@ test_that("prior_posterior_summary converts the prior for center_only", {
   reverse <- temporal[temporal$from == "a" & temporal$to == "b", ]
   expect_equal(reverse$prior_sd, 0.5 / 2)
   expect_equal(temporal$prior_sd[temporal$from == temporal$to], rep(0.5, 3))
+
+  # older center_only fits used their priors on Beta in the units of the data
+  fit$arguments$sd_in_model_units <- NULL
+  fit$arguments$data <- cbind(c(-2, 0, 2), c(-1, 0, 1), c(-1, 0, 1))
+  res <- prior_posterior_summary(fit)
+  expect_equal(res$prior_sd[res$type == "temporal"], rep(0.5, 9))
 })
 
 test_that("prior_posterior_summary works without a prior-only fit", {

@@ -62,8 +62,13 @@ prior_posterior_summary <- function(fit, prior_fit = NULL) {
   }
 
   beta_draws <- .extract_draws(fit, "Beta")
-  # the posterior is in the units of the model data, see center_only
-  model_priors <- .priors_in_model_units(priors, .fit_sd_in_model_units(fit))
+  # the posterior is in the units of the model data, see center_only. fits
+  # without sd_in_model_units are older and used their priors as given
+  sd <- fit$arguments$sd_in_model_units
+  model_priors <- priors
+  if (!is.null(sd)) {
+    model_priors <- .priors_in_model_units(priors, sd)
+  }
   # rows of Beta are outcomes, columns are lagged predictors
   temporal <- data.frame(
     type = "temporal",
