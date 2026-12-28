@@ -128,6 +128,26 @@ test_that(".fit_sd_in_model_units also works for old fits", {
   expect_error(.fit_sd_in_model_units(no_data), "standard deviations")
 })
 
+test_that(".fit_model_priors returns the priors as the fit used them", {
+  priors <- gvar_priors(2)
+  new_fit <- list(arguments = list(
+    p = 2, priors = priors, sd_in_model_units = c(10, 1)
+  ))
+  expect_equal(
+    .fit_model_priors(new_fit), .priors_in_model_units(priors, c(10, 1))
+  )
+
+  # older center_only fits used their priors on Beta as given, although their
+  # stored data have SDs other than 1
+  old_fit <- list(arguments = list(
+    p = 2, priors = priors, data = cbind(c(-10, 0, 10), c(-1, 0, 1))
+  ))
+  old_priors <- .fit_model_priors(old_fit)
+  expect_equal(old_priors$prior_Beta_loc, priors$prior_Beta_loc)
+  expect_equal(old_priors$prior_Beta_scale, priors$prior_Beta_scale)
+  expect_equal(old_priors$prior_log_sd_loc, c(0, 0))
+})
+
 fake_fit <- function(cnames = c("a", "b", "c"), sd = rep(1, 3)) {
   structure(
     list(

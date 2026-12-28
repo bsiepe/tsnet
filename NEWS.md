@@ -67,7 +67,8 @@
 * With `center_only = TRUE`, all priors now refer to standardized variables
   and are converted to the units of the data with the observed standard
   deviations, similar to the autoscaling in `rstanarm`. Before, the priors on
-  `Beta` and `prior_S` were used in raw units, which could strongly shrink
+  `Beta` and `prior_S` (and, with `cov_prior = "LKJ"`, on the log innovation
+  SDs) were used in raw units, which could strongly shrink
   effects between variables with different variances and, with
   `cov_prior = "IW"`, the innovation variances of variables with a variance
   far above 1. Results of such fits change, and custom priors passed with

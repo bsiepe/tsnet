@@ -112,6 +112,20 @@ gvar_priors <- function(K, ...) {
   )
 }
 
+# The priors in the units of the model data, as the fit passed them to Stan.
+# Fits that store sd_in_model_units converted them all. Older fits used their
+# priors on Beta as given; for them, only the priors on Beta and
+# prior_log_sd_loc are guaranteed to match, which is all that rstan::gqs()
+# and the summaries need: Stan reconstructs Beta from Beta_raw and its prior
+.fit_model_priors <- function(fit) {
+  args <- fit$arguments
+  if (!is.null(args$sd_in_model_units)) {
+    return(.priors_in_model_units(args$priors, args$sd_in_model_units))
+  }
+  # older fits had no prior_log_sd_loc, which is 0 for unconverted priors
+  utils::modifyList(args$priors, list(prior_log_sd_loc = rep(0, args$p)))
+}
+
 # a beta shape parameter below 1 puts a pole at a partial correlation of -1 or 1
 .unbounded_rho_prior <- function(priors) {
   loc <- priors$prior_Rho_loc
