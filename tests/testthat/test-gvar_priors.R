@@ -148,6 +148,45 @@ test_that(".fit_model_priors returns the priors as the fit used them", {
   expect_equal(old_priors$prior_log_sd_loc, c(0, 0))
 })
 
+test_that("with autoscale = FALSE, priors are used as given", {
+  priors <- gvar_priors(2, prior_Mu_loc = c(50, 3))
+  # only mu is shifted, as the model data are centered at the observed means
+  given <- .priors_as_given(priors, center = c(48, 1))
+  expect_equal(given$prior_Mu_loc, c(2, 2))
+  expect_equal(given$prior_Mu_scale, priors$prior_Mu_scale)
+  expect_identical(given$prior_Beta_scale, priors$prior_Beta_scale)
+  expect_identical(given$prior_S, priors$prior_S)
+  expect_equal(given$prior_log_sd_loc, c(0, 0))
+
+  fit <- list(arguments = list(
+    p = 2, priors = priors, autoscale = FALSE, center = c(48, 1),
+    sd_in_model_units = c(10, 1)
+  ))
+  expect_equal(.fit_model_priors(fit), given)
+  # prior-only fits store no center
+  fit$arguments$center <- NULL
+  expect_equal(.fit_model_priors(fit)$prior_Mu_loc, c(50, 3))
+})
+
+test_that(".warn_unscaled_defaults names the defaults left in place", {
+  # gvar_priors() returns all priors, so the values are compared
+  priors <- gvar_priors(2, prior_Mu_loc = c(50, 3))
+  expect_warning(
+    .warn_unscaled_defaults(priors, 2, "IW"),
+    "prior_Beta_scale, prior_Mu_scale, prior_S"
+  )
+  expect_warning(
+    .warn_unscaled_defaults(gvar_priors(2), 2, "LKJ"), "prior_Mu_loc"
+  )
+  set <- gvar_priors(2,
+    prior_Beta_scale = matrix(5, 2, 2), prior_Mu_loc = c(50, 3),
+    prior_Mu_scale = c(10, 1)
+  )
+  expect_no_warning(.warn_unscaled_defaults(set, 2, "LKJ"))
+  # prior_S only matters for the IW prior
+  expect_warning(.warn_unscaled_defaults(set, 2, "IW"), "prior_S")
+})
+
 fake_fit <- function(cnames = c("a", "b", "c"), sd = rep(1, 3)) {
   structure(
     list(
@@ -200,6 +239,19 @@ test_that("priors_from_fit returns priors for standardized variables", {
   expect_equal(priors$prior_Beta_scale[1, 2], sd(draws[, 1, 2]) / 10)
   expect_equal(priors$prior_Beta_loc[2, 1], 0.2 * 10)
   expect_equal(priors$prior_Beta_loc[2, 3], 0.2)
+})
+
+test_that("priors_from_fit keeps the units of autoscale = FALSE fits", {
+  draws <- array(0.2, c(100, 3, 3))
+  draws[, 1, 2] <- 5
+  local_mocked_bindings(.extract_draws = function(fit, par) draws)
+  fit <- fake_fit(sd = c(10, 1, 1))
+  fit$arguments$autoscale <- FALSE
+
+  priors <- priors_from_fit(fit, min_scale = 0.001)
+  # the posterior is in the units of the data, like the priors of the fit
+  expect_equal(priors$prior_Beta_loc[1, 2], 5)
+  expect_equal(priors$prior_Beta_loc[2, 1], 0.2)
 })
 
 test_that("priors_from_fit validates its input", {

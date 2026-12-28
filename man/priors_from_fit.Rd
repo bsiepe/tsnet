@@ -39,7 +39,9 @@ The independent normal priors used by \code{\link{stan_gvar}}
   ignore posterior correlations between coefficients and deviations of the
   posterior from normality. Like all priors of \code{\link{stan_gvar}},
   the returned priors refer to standardized variables. For fits with
-  \code{center_only = TRUE}, the posterior is converted accordingly.
+  \code{center_only = TRUE}, the posterior is converted accordingly. For
+  fits with \code{autoscale = FALSE}, the returned priors are in the units
+  of the data, for use with \code{autoscale = FALSE} again.
 }
 \examples{
 \donttest{

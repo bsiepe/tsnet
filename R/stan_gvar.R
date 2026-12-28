@@ -82,6 +82,12 @@
 #'   start of a day are missing. Without \code{beep}, each row is one day
 #'   (e.g., a daily diary), and \code{rmv_overnight} has to be \code{FALSE}.
 #'   Default: \code{NULL}.
+#' @param autoscale A logical indicating whether the priors are given for
+#'   standardized variables and converted to the units of the data with
+#'   their observed standard deviations (\code{TRUE}, the default), or given
+#'   in the units of the data and used as given (\code{FALSE}). \code{FALSE}
+#'   requires \code{center_only = TRUE}. See "Units of the priors" in
+#'   Details.
 #'
 #' @details \bold{General Information}
 #'
@@ -149,7 +155,8 @@
 #'   For the process means, we use a normal prior on each element:
 #'   \deqn{\mu_i \sim N(PriorMuLoc_i, PriorMuScale_i)} given by the vectors
 #'   \code{prior_Mu_loc} (default 0, the observed mean) and
-#'   \code{prior_Mu_scale} (default 1, one observed standard deviation).
+#'   \code{prior_Mu_scale} (default 1, one observed standard deviation; with
+#'   \code{autoscale = FALSE}, both in the units of the data, see below).
 #'
 #'   \emph{Units of the priors.} All priors refer to standardized variables.
 #'   With \code{center_only = TRUE}, the data keep their original units, and
@@ -162,6 +169,17 @@
 #'   standard deviations is shifted by \eqn{\log(sd_i)}. The scale of the
 #'   priors thus depends on the observed standard deviations, as with the
 #'   default standardization. Prior-only fits use the values as given.
+#'
+#'   With \code{autoscale = FALSE} (only together with
+#'   \code{center_only = TRUE}), the priors do not depend on the data. All
+#'   priors are given in the units of the data and used as given, with
+#'   \code{prior_Mu_loc} as a value of the variable (e.g., 50 on a scale from
+#'   0 to 100), and the Student-t prior on the log innovation standard
+#'   deviations of the LKJ models centered at 0 (its scale of 2 cannot be
+#'   changed, so for variables with standard deviations far from 1, the LKJ
+#'   prior is less suited than the IW prior). The default priors are meant
+#'   for standardized variables, so priors should then be set for the units
+#'   of the data. A warning lists the defaults that were not replaced.
 #'
 #'
 #'   Both a Lewandowski-Kurowicka-Joe (LKJ) and an Inverse-Wishart (IW)
@@ -253,7 +271,7 @@
 #' @return A \code{tsnet_fit} object in list format. The object contains the
 #'  following elements:
 #'  \item{fit}{A stanfit object containing the fitted model.}
-#'  \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "sd_in_model_units" contains the observed standard deviations in the units of the model data (1 unless \code{center_only = TRUE}), which are used to convert the priors. "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day).}
+#'  \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "sd_in_model_units" contains the observed standard deviations in the units of the model data (1 unless \code{center_only = TRUE}), which are used to convert the priors, and "autoscale" whether they were. "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day).}
 #'
 #' @importFrom rstan sampling vb
 #' @importFrom utils modifyList
@@ -287,10 +305,18 @@ stan_gvar <- function(data,
                       ahead = 0,
                       ...,
                       prior_only = FALSE,
-                      day = NULL) {
+                      day = NULL,
+                      autoscale = TRUE) {
   if (!is.logical(prior_only) || length(prior_only) != 1 ||
     is.na(prior_only)) {
     stop("'prior_only' must be either TRUE or FALSE.")
+  }
+  if (!isTRUE(autoscale) && !isFALSE(autoscale)) {
+    stop("'autoscale' must be either TRUE or FALSE.")
+  }
+  # standardizing the data already depends on their standard deviations
+  if (!autoscale && !isTRUE(center_only)) {
+    stop("'autoscale = FALSE' requires 'center_only = TRUE'.")
   }
   if (prior_only && ahead > 0) {
     stop("'prior_only = TRUE' cannot be combined with 'ahead > 0'.")
@@ -369,7 +395,14 @@ stan_gvar <- function(data,
     priors <- default_priors
   }
 
-  model_priors <- .priors_in_model_units(priors, sd_in_model_units)
+  if (autoscale) {
+    model_priors <- .priors_in_model_units(priors, sd_in_model_units)
+  } else {
+    # the model data are centered, also for prior-only fits
+    center <- if (is.null(data_center)) rep(0, K) else data_center
+    model_priors <- .priors_as_given(priors, center)
+    .warn_unscaled_defaults(priors, K, cov_prior)
+  }
 
   # prior_Rho_marginal acts as the prior variance of the partial correlations
   # (for prior_S = I): var = 1 / (delta + 1), delta = (1 / var) - 1
@@ -492,6 +525,7 @@ stan_gvar <- function(data,
                  center = data_center,
                  scale = data_scale,
                  sd_in_model_units = sd_in_model_units,
+                 autoscale = autoscale,
                  beep = beep,
                  day = day,
                  has_prev = has_prev
