@@ -124,27 +124,7 @@ forecast.stan_gvar <- function(fitobj,
       )
     }
 
-    args <- m$arguments$fn_args
-    prior_delta <- (1 / m$arguments$priors$prior_Rho_marginal) - 1
-
-    standat <- list(Y = as.matrix(m$arguments$data),
-                    K = m$arguments$p,
-                    "T" = m$arguments$n_t,
-                    beep = eval(args$beep),
-                    has_prev = .fit_has_prev(m),
-                    prior_Beta_loc = m$arguments$priors$prior_Beta_loc,
-                    prior_Beta_scale = m$arguments$priors$prior_Beta_scale,
-                    prior_Mu_loc = m$arguments$priors$prior_Mu_loc,
-                    prior_Mu_scale = m$arguments$priors$prior_Mu_scale,
-                    prior_Rho_loc = m$arguments$priors$prior_Rho_loc,
-                    prior_Rho_scale = m$arguments$priors$prior_Rho_scale,
-                    prior_Eta = m$arguments$priors$prior_Eta,
-                    prior_S = m$arguments$priors$prior_S,
-                    prior_delta = prior_delta,
-                    ahead = ahead,
-                    Y_future = new_data,
-                    compute_log_lik = compute_log_lik,
-                    prior_only = as.integer(isTRUE(m$arguments$prior_only)))
+    standat <- .gqs_data(m, ahead, new_data, compute_log_lik)
 
   # Obtain model name for sampling
   gqs_model <- .get_gvar_name(m)
@@ -226,6 +206,33 @@ forecast.stan_gvar <- function(fitobj,
 
 
 # Helpers
+
+# stan data for rstan::gqs() with the draws of a fit. Beta is reconstructed
+# from Beta_raw and its prior, so the priors have to be the ones the fit used
+.gqs_data <- function(fit, ahead, Y_future, compute_log_lik) {
+  priors <- .fit_model_priors(fit)
+  list(
+    Y = as.matrix(fit$arguments$data),
+    K = fit$arguments$p,
+    "T" = fit$arguments$n_t,
+    beep = eval(fit$arguments$fn_args$beep),
+    has_prev = .fit_has_prev(fit),
+    prior_Beta_loc = priors$prior_Beta_loc,
+    prior_Beta_scale = priors$prior_Beta_scale,
+    prior_Mu_loc = priors$prior_Mu_loc,
+    prior_Mu_scale = priors$prior_Mu_scale,
+    prior_log_sd_loc = priors$prior_log_sd_loc,
+    prior_Rho_loc = priors$prior_Rho_loc,
+    prior_Rho_scale = priors$prior_Rho_scale,
+    prior_Eta = priors$prior_Eta,
+    prior_S = priors$prior_S,
+    prior_delta = (1 / priors$prior_Rho_marginal) - 1,
+    ahead = ahead,
+    Y_future = Y_future,
+    compute_log_lik = compute_log_lik,
+    prior_only = as.integer(isTRUE(fit$arguments$prior_only))
+  )
+}
 
 #' Create a List of \code{tsnet_fit} Objects
 #'

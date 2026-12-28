@@ -17,7 +17,9 @@
 #'   form in general. Default: \code{NULL}.
 #'
 #' @details Prior means and standard deviations of the temporal coefficients
-#'   are taken from the normal priors stored in \code{fit}. Those of the
+#'   are taken from the normal priors stored in \code{fit}. For fits with
+#'   \code{center_only = TRUE}, they are converted to the units of the data,
+#'   like the posterior (see "Units of the priors" in \code{\link{stan_gvar}}). Those of the
 #'   partial correlations are estimated from the draws of \code{prior_fit}
 #'   and are \code{NA} if no prior-only fit is provided.
 #'
@@ -62,13 +64,15 @@ prior_posterior_summary <- function(fit, prior_fit = NULL) {
   }
 
   beta_draws <- .extract_draws(fit, "Beta")
+  # the posterior is in the units of the model data, see center_only
+  model_priors <- .fit_model_priors(fit)
   # rows of Beta are outcomes, columns are lagged predictors
   temporal <- data.frame(
     type = "temporal",
     from = cnames[as.vector(col(diag(K)))],
     to = cnames[as.vector(row(diag(K)))],
-    prior_mean = as.vector(priors$prior_Beta_loc),
-    prior_sd = as.vector(priors$prior_Beta_scale),
+    prior_mean = as.vector(model_priors$prior_Beta_loc),
+    prior_sd = as.vector(model_priors$prior_Beta_scale),
     post_mean = as.vector(apply(beta_draws, c(2, 3), mean)),
     post_sd = as.vector(apply(beta_draws, c(2, 3), stats::sd))
   )

@@ -128,8 +128,6 @@ test_that("the prior on mu is in observed SDs, also with center_only", {
   sd_1 <- sd(example_data[, 1])
 
   for (center_only in c(FALSE, TRUE)) {
-    # LKJ, because the default IW prior is in model data units and would
-    # also shrink the innovation variance of variable 1 with center_only
     fit <- suppressWarnings(stan_gvar(example_data,
       center_only = center_only, cov_prior = "LKJ",
       n_chains = 1, iter_warmup = 200, iter_sampling = 200, refresh = 0,
@@ -166,6 +164,63 @@ test_that("the IW prior does not shrink large raw variances", {
   # SDs. with prior_S in raw units, it was shrunk to about 0.28
   expect_gt(innov_sd_1, 0.7)
   expect_lt(innov_sd_1, 1.1)
+})
+
+test_that("center_only and standardized fits agree after conversion", {
+  data(ts_data)
+  example_data <- ts_data[1:100, 1:3]
+  # in raw units, the default prior on the effects of variable 2 and 3 on
+  # variable 1 would shrink them towards 0
+  example_data[, 1] <- 100 * example_data[, 1]
+  sds <- apply(example_data, 2, sd)
+
+  beta_means <- function(center_only, cov_prior) {
+    fit <- suppressWarnings(stan_gvar(example_data,
+      center_only = center_only, cov_prior = cov_prior,
+      n_chains = 1, iter_warmup = 300, iter_sampling = 300, refresh = 0,
+      seed = 1
+    ))
+    expected_sd <- if (center_only) sds else rep(1, 3)
+    expect_equal(fit$arguments$sd_in_model_units, expected_sd,
+      ignore_attr = TRUE
+    )
+    apply(rstan::extract(fit$stan_fit, "Beta")$Beta, c(2, 3), mean)
+  }
+  for (cov_prior in c("IW", "LKJ")) {
+    standardized <- beta_means(FALSE, cov_prior)
+    # Beta[i, j] in original units is the standardized value times sd_i / sd_j
+    raw <- beta_means(TRUE, cov_prior) / outer(sds, sds, "/")
+    # same posterior up to Monte Carlo error (posterior SDs are about 0.1)
+    expect_lt(max(abs(raw - standardized)), 0.05)
+  }
+})
+
+test_that("rstan::gqs() reconstructs center_only fits with their priors", {
+  data(ts_data)
+  example_data <- ts_data[1:60, 1:3]
+  example_data[, 1] <- 100 * example_data[, 1]
+
+  for (cov_prior in c("IW", "LKJ")) {
+    fit <- suppressWarnings(stan_gvar(example_data,
+      center_only = TRUE, cov_prior = cov_prior,
+      n_chains = 1, iter_warmup = 100, iter_sampling = 100, refresh = 0,
+      seed = 1
+    ))
+    data <- .gqs_data(fit,
+      ahead = 0, Y_future = matrix(0, 0, 3), compute_log_lik = 0
+    )
+    gq <- rstan::gqs(stanmodels[[fit$stan_fit@model_name]],
+      draws = as.matrix(fit$stan_fit), data = data
+    )
+    # log_lik depends on Beta, which gqs() rebuilds from Beta_raw and the
+    # priors, so it only matches if the priors are the ones of the fit.
+    # as.matrix() keeps the order of the draws, rstan::extract() permutes them
+    expect_equal(
+      as.matrix(gq, pars = "log_lik"),
+      as.matrix(fit$stan_fit, pars = "log_lik"),
+      ignore_attr = TRUE
+    )
+  }
 })
 
 test_that("stan_gvar rejects invalid priors and constant variables", {

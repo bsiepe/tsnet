@@ -78,8 +78,10 @@ computation. Default is \code{1}. \code{rstan} is used for parallel computation.
 \item{center_only}{A logical indicating whether to only center (and not
 scale) the data. Default is \code{FALSE}, which z-standardizes each
 variable with its sample mean and standard deviation, so that the
-temporal coefficients are standardized coefficients. The default priors
-are specified for standardized data.}
+temporal coefficients are standardized coefficients. With
+\code{center_only = TRUE}, the coefficients are in the original units of
+the data. In both cases, the priors refer to standardized variables (see
+"Units of the priors" in Details).}
 
 \item{return_all}{A logical indicating whether to return all model inputs, including
 the data and prior objects. Default is \code{TRUE}.}
@@ -113,7 +115,7 @@ Default: \code{NULL}.}
 A \code{tsnet_fit} object in list format. The object contains the
  following elements:
  \item{fit}{A stanfit object containing the fitted model.}
- \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day).}
+ \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "sd_in_model_units" contains the observed standard deviations in the units of the model data (1 unless \code{center_only = TRUE}), which are used to convert the priors. "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day).}
 }
 \description{
 This function fits a Bayesian GVAR model to the provided data
@@ -146,9 +148,10 @@ This function fits a Bayesian GVAR model to the provided data
 
   Let \eqn{Y} be a matrix with \eqn{n} rows and \eqn{p} columns, where \eqn{n_t} is the
   number of time points and \eqn{p} is the number of variables. The GVAR model is
-  given by the following equations: \deqn{Y_t - \mu = B (Y_{t-1} - \mu) + \zeta_t}
+  given by the following equations: \deqn{Y_t = \mu + B (Y_{t-1} - \mu) + \zeta_t}
   \deqn{\zeta_t \sim  N(0, \Sigma)} where \eqn{\mu} is a vector of
-  process means, \eqn{B} is a \eqn{p \times p} matrix of VAR
+  process means, around which the variables fluctuate, \eqn{B} is a
+  \eqn{p \times p} matrix of VAR
   coefficients between variables \eqn{i} and \eqn{j} (\eqn{\beta_{ij}}), \eqn{\zeta_t} contains the
   innovations at time point \eqn{t}, and \eqn{\Sigma} is a \eqn{p \times p} covariance matrix.
   The inverse of \eqn{\Sigma} is the precision matrix, which is used to obtain the
@@ -190,13 +193,21 @@ This function fits a Bayesian GVAR model to the provided data
   as \eqn{B}.
 
   For the process means, we use a normal prior on each element:
-  \deqn{\mu_i \sim N(PriorMuLoc_i, PriorMuScale_i)} The vectors
-  \code{prior_Mu_loc} and \code{prior_Mu_scale} are given in observed
-  standard deviations of each variable, relative to its observed mean. The
-  default of 0 and 1 is therefore centered at the observed mean with a
-  prior standard deviation of one observed standard deviation. Unlike the
-  priors on \eqn{B}, this also holds with \code{center_only = TRUE}. For
-  prior-only fits, the values are used as given.
+  \deqn{\mu_i \sim N(PriorMuLoc_i, PriorMuScale_i)} given by the vectors
+  \code{prior_Mu_loc} (default 0, the observed mean) and
+  \code{prior_Mu_scale} (default 1, one observed standard deviation).
+
+  \emph{Units of the priors.} All priors refer to standardized variables.
+  With \code{center_only = TRUE}, the data keep their original units, and
+  the priors are converted with the observed standard deviations, similar
+  to the autoscaling of priors in rstanarm: location and scale of
+  \eqn{\beta_{ij}} are multiplied by \eqn{sd_i / sd_j}, those of
+  \eqn{\mu_i} by \eqn{sd_i}, \code{prior_S} is rescaled such that the
+  prior on the partial correlations does not change, and with
+  \code{cov_prior = "LKJ"}, the Student-t prior on the log innovation
+  standard deviations is shifted by \eqn{\log(sd_i)}. The scale of the
+  priors thus depends on the observed standard deviations, as with the
+  default standardization. Prior-only fits use the values as given.
 
 
   Both a Lewandowski-Kurowicka-Joe (LKJ) and an Inverse-Wishart (IW)
@@ -270,15 +281,8 @@ This function fits a Bayesian GVAR model to the provided data
   prior standard deviation of 0.5. Values have to be larger than 0 and at
   most 0.5.
   Additionally, the user can specify a \code{prior_S} parameter to set a different
-  scale matrix. Like the prior on the process means, \code{prior_S} refers
-  to variables in units of their observed standard deviations, also with
-  \code{center_only = TRUE}. In that case, it is converted to the units of
-  the data, which does not change the prior on the partial correlations.
-  Versions up to 0.2.0 used \code{prior_S} in the units of the data, which
-  strongly shrank the innovation variances of variables with a variance
-  far above 1. As with the default standardization, the scale of these
-  priors therefore depends on the observed standard deviations of the
-  data.
+  scale matrix, which also refers to standardized variables (see "Units
+  of the priors" above).
 
   \bold{Sampling}
   The model can be fitted using either MCMC sampling or variational

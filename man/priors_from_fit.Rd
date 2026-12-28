@@ -37,9 +37,9 @@ Summarizes the posterior distribution of the temporal
 \details{
 The independent normal priors used by \code{\link{stan_gvar}}
   ignore posterior correlations between coefficients and deviations of the
-  posterior from normality. The coefficients refer to standardized data
-  (unless \code{center_only = TRUE} was used), which should be kept in mind
-  if the variances of the variables differ between data sets.
+  posterior from normality. Like all priors of \code{\link{stan_gvar}},
+  the returned priors refer to standardized variables. For fits with
+  \code{center_only = TRUE}, the posterior is converted accordingly.
 }
 \examples{
 \donttest{
