@@ -58,6 +58,12 @@ lfo.stan_gvar <- function(x,
     stop("x must be a tsnet_fit object.")
   }
 
+  # log_lik is computed with the imputed values, so it is not the likelihood
+  # of the observed data
+  if (.has_missing(obj)) {
+    stop("LOO and LFO are not available for fits with missing values.")
+  }
+
   # Check if type is valid
   if (!type %in% c("loo", "lfo")) {
     stop("type must be one of 'loo' or 'lfo'.")

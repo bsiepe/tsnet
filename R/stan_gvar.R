@@ -338,6 +338,22 @@ stan_gvar <- function(data,
   cnames <- colnames(data)
   has_prev <- .time_structure(beep, day, n_t, rmv_overnight)
 
+  # missing values are parameters of the model
+  if (ahead > 0 && anyNA(Y)) {
+    stop("'ahead > 0' is not available for data with missing values.")
+  }
+  rows <- .modeled_rows(Y, has_prev)
+  .check_modeled_rows(rows)
+  if (!prior_only) {
+    .check_outcomes(data, rows$has_prev)
+  }
+  has_prev <- rows$has_prev
+  missing_cells <- .missing_cells(Y, rows$used)
+  # stan does not accept NA. these cells are replaced by the parameters Y_mis
+  # or, in rows that are not used, ignored
+  Y_stan <- as.matrix(Y)
+  Y_stan[is.na(Y_stan)] <- 0
+
   # Store arguments
   mc <- match.call()
   fl <- formals()
@@ -405,17 +421,16 @@ stan_gvar <- function(data,
     stan_data <- list(
       K = K,
       "T" = n_t,
-      Y = as.matrix(Y),
+      Y = Y_stan,
       beep = stan_beep,
-      # only used by the _beep models
       has_prev = has_prev,
       prior_Rho_loc = priors$prior_Rho_loc,
       prior_Rho_scale = priors$prior_Rho_scale,
       prior_Beta_loc = model_priors$prior_Beta_loc,
       prior_Beta_scale = model_priors$prior_Beta_scale,
-      prior_Mu_loc = model_priors$prior_Mu_loc,
-      prior_Mu_scale = model_priors$prior_Mu_scale,
-      prior_log_sd_loc = model_priors$prior_log_sd_loc,
+      prior_Mu_loc = as.array(model_priors$prior_Mu_loc),
+      prior_Mu_scale = as.array(model_priors$prior_Mu_scale),
+      prior_log_sd_loc = as.array(model_priors$prior_log_sd_loc),
       prior_Eta = priors$prior_Eta,
       ahead = ahead,
       Y_future = matrix(0, nrow = ahead, ncol = K),
@@ -436,14 +451,13 @@ stan_gvar <- function(data,
     stan_data <- list(
       K = K,
       "T" = n_t,
-      Y = as.matrix(Y),
+      Y = Y_stan,
       beep = stan_beep,
-      # only used by the _beep models
       has_prev = has_prev,
       prior_Beta_loc = model_priors$prior_Beta_loc,
       prior_Beta_scale = model_priors$prior_Beta_scale,
-      prior_Mu_loc = model_priors$prior_Mu_loc,
-      prior_Mu_scale = model_priors$prior_Mu_scale,
+      prior_Mu_loc = as.array(model_priors$prior_Mu_loc),
+      prior_Mu_scale = as.array(model_priors$prior_Mu_scale),
       prior_S = model_priors$prior_S,
       prior_delta = prior_delta,
       ahead = ahead,
@@ -460,6 +474,7 @@ stan_gvar <- function(data,
       model_name <- "VAR_wishart"
     }
   }
+  stan_data <- c(stan_data, .missing_stan_data(missing_cells))
 
   if (method == "sampling") {
     default_args <- list(
@@ -504,10 +519,12 @@ stan_gvar <- function(data,
                  autoscale = autoscale,
                  beep = beep,
                  day = day,
-                 has_prev = has_prev
+                 has_prev = has_prev,
+                 missing = missing_cells
                  )
     if(isTRUE(return_all)){
-      args$data <- stan_data$Y
+      # NA in missing cells
+      args$data <- as.matrix(Y)
       args$priors <- priors
     }
 

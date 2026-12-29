@@ -1,11 +1,11 @@
 # checks for fits that use the data. missing values (NA or NaN) are allowed,
 # but each variable needs enough observed values to vary
 .check_data <- function(data) {
-  # non-numeric data fail later with their own error
-  if (!is.numeric(as.matrix(data))) {
+  data <- as.matrix(data)
+  # other data fail later with their own error
+  if (!is.numeric(data) && !is.logical(data)) {
     return(invisible())
   }
-  data <- as.matrix(data)
   # is.infinite() is FALSE for NA and NaN
   infinite <- which(colSums(is.infinite(data)) > 0)
   if (length(infinite) > 0) {
@@ -84,6 +84,45 @@
   list(used = used, has_prev = has_prev)
 }
 
+.check_modeled_rows <- function(rows) {
+  n_unused <- sum(!rows$used)
+  if (n_unused == 0) {
+    return(invisible())
+  }
+  if (!any(rows$has_prev == 1)) {
+    stop(
+      "'data' has too many missing values: no row without missing values is ",
+      "followed by another row (of the same day with 'rmv_overnight = TRUE')."
+    )
+  }
+  message(
+    n_unused, " row(s) before the first complete row of the series (or of a ",
+    "day with 'rmv_overnight = TRUE') are not used, and their missing values ",
+    "are not imputed."
+  )
+}
+
+# the model explains the values in rows with a modeled transition. a variable
+# without variation in these rows has no information on its innovation
+# variance, even if it varies in rows that are only predictors or not used
+.check_outcomes <- function(data, has_prev) {
+  outcomes <- as.matrix(data)[has_prev == 1, , drop = FALSE]
+  n_values <- apply(outcomes, MARGIN = 2, function(x) {
+    length(unique(x[!is.na(x)]))
+  })
+  too_few <- which(n_values < 2)
+  if (length(too_few) > 0) {
+    stop(
+      "Each variable needs at least 2 different observed values in the rows ",
+      "that the model predicts. Affected column(s): ",
+      paste(too_few, collapse = ", "), ". The first complete row of the ",
+      "series (or of each day with 'rmv_overnight = TRUE') is only used to ",
+      "predict the next row, and rows before it are not used."
+    )
+  }
+  invisible()
+}
+
 # one row per missing cell of Y, sorted by time and then by variable. index is
 # the position in the parameter Y_mis of the stan models, or NA for cells in
 # rows that are not used
@@ -115,4 +154,9 @@
     mis_t = as.array(modeled$time),
     mis_k = as.array(modeled$variable_id)
   )
+}
+
+# fits from tsnet versions without support for missing values store nothing
+.has_missing <- function(fit) {
+  NROW(fit$arguments$missing) > 0
 }
