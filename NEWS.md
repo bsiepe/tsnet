@@ -74,6 +74,10 @@
   far above 1. Results of such fits change, and custom priors passed with
   `center_only = TRUE` are now interpreted as standardized.
   `priors_from_fit()` and `prior_posterior_summary()` convert accordingly.
+* `stan_gvar()` gains the argument `autoscale`. With `autoscale = FALSE` and
+  `center_only = TRUE`, all priors are given in the units of the data and
+  used as given, so that they do not depend on the observed standard
+  deviations (#10).
 * `simulate()` for `tsnet_fit` objects simulates around the drawn process
   means.
 

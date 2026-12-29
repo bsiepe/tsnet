@@ -117,13 +117,50 @@ gvar_priors <- function(K, ...) {
 # priors on Beta as given; for them, only the priors on Beta and
 # prior_log_sd_loc are guaranteed to match, which is all that rstan::gqs()
 # and the summaries need: Stan reconstructs Beta from Beta_raw and its prior
+# With autoscale = FALSE and center_only = TRUE, the priors are given in the
+# units of the data. Only mu has to be shifted, because the model data are
+# centered at the observed means: mu - center ~ N(loc - center, scale)
+.priors_as_given <- function(priors, center) {
+  utils::modifyList(priors, list(
+    prior_Mu_loc = priors$prior_Mu_loc - center,
+    prior_log_sd_loc = rep(0, length(center))
+  ))
+}
+
 .fit_model_priors <- function(fit) {
   args <- fit$arguments
+  if (isFALSE(args$autoscale)) {
+    # prior-only fits store no center, their model data are 0
+    center <- if (is.null(args$center)) rep(0, args$p) else args$center
+    return(.priors_as_given(args$priors, center))
+  }
   if (!is.null(args$sd_in_model_units)) {
     return(.priors_in_model_units(args$priors, args$sd_in_model_units))
   }
   # older fits had no prior_log_sd_loc, which is 0 for unconverted priors
   utils::modifyList(args$priors, list(prior_log_sd_loc = rep(0, args$p)))
+}
+
+# default priors whose scale is meant for standardized variables
+.warn_unscaled_defaults <- function(priors, K, cov_prior) {
+  scale_dependent <- c("prior_Beta_scale", "prior_Mu_loc", "prior_Mu_scale")
+  if (cov_prior == "IW") {
+    scale_dependent <- c(scale_dependent, "prior_S")
+  }
+  # compared by value: gvar_priors() returns all priors, set or not
+  defaults <- .default_priors(K)
+  is_default <- vapply(scale_dependent, function(nm) {
+    isTRUE(all.equal(unname(priors[[nm]]), unname(defaults[[nm]])))
+  }, logical(1))
+  if (any(is_default)) {
+    warning(
+      "With 'autoscale = FALSE', the priors are used in the units of the ",
+      "data, but these are equal to the defaults, which are meant for ",
+      "standardized variables: ",
+      paste(scale_dependent[is_default], collapse = ", "),
+      ". Consider setting them."
+    )
+  }
 }
 
 # a beta shape parameter below 1 puts a pole at a partial correlation of -1 or 1
@@ -214,7 +251,9 @@ gvar_priors <- function(K, ...) {
 #'   ignore posterior correlations between coefficients and deviations of the
 #'   posterior from normality. Like all priors of \code{\link{stan_gvar}},
 #'   the returned priors refer to standardized variables. For fits with
-#'   \code{center_only = TRUE}, the posterior is converted accordingly.
+#'   \code{center_only = TRUE}, the posterior is converted accordingly. For
+#'   fits with \code{autoscale = FALSE}, the returned priors are in the units
+#'   of the data, for use with \code{autoscale = FALSE} again.
 #'
 #' @return A list with the matrices \code{prior_Beta_loc} and
 #'   \code{prior_Beta_scale}. Rows are outcomes and columns are lagged
@@ -251,8 +290,13 @@ priors_from_fit <- function(fit, inflate = 1, min_scale = 0.05) {
     !isTRUE(min_scale > 0)) {
     stop("'min_scale' must be a single positive number.")
   }
-  # back to standardized variables, the units of all priors
-  sd <- .fit_sd_in_model_units(fit)
+  # back to the units in which the priors of the fit were given:
+  # standardized variables, or the units of the data with autoscale = FALSE
+  sd <- if (isFALSE(fit$arguments$autoscale)) {
+    rep(1, fit$arguments$p)
+  } else {
+    .fit_sd_in_model_units(fit)
+  }
   beta_ratio <- outer(sd, sd, "/")
   beta_draws <- .extract_draws(fit, "Beta")
   loc <- apply(beta_draws, c(2, 3), mean) / beta_ratio

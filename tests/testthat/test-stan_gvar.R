@@ -223,6 +223,91 @@ test_that("rstan::gqs() reconstructs center_only fits with their priors", {
   }
 })
 
+test_that("autoscale is validated", {
+  data(ts_data)
+  example_data <- ts_data[1:50, 1:3]
+  expect_error(stan_gvar(example_data, autoscale = NA), "TRUE or FALSE")
+  expect_error(
+    stan_gvar(example_data, autoscale = FALSE),
+    "requires 'center_only = TRUE'"
+  )
+})
+
+test_that("with autoscale = FALSE, priors are used in the units of the data", {
+  data(ts_data)
+  example_data <- ts_data[1:60, 1:3]
+  example_data[, 1] <- 100 * example_data[, 1] + 500
+  K <- 3
+  # tight priors in raw units: the effect of variable 2 on variable 1 is 2
+  # units per unit, and the process mean of variable 1 is 510
+  beta_loc <- matrix(0, K, K)
+  beta_loc[1, 2] <- 2
+  beta_scale <- matrix(0.5, K, K)
+  beta_scale[1, 2] <- 0.001
+  priors <- list(
+    prior_Beta_loc = beta_loc, prior_Beta_scale = beta_scale,
+    prior_Mu_loc = c(510, 0, 0), prior_Mu_scale = c(0.001, 1, 1)
+  )
+
+  for (cov_prior in c("IW", "LKJ")) {
+    fit <- suppressWarnings(stan_gvar(example_data,
+      priors = priors, center_only = TRUE, autoscale = FALSE,
+      cov_prior = cov_prior,
+      n_chains = 1, iter_warmup = 200, iter_sampling = 200, refresh = 0,
+      seed = 1
+    ))
+    expect_false(fit$arguments$autoscale)
+    beta <- rstan::extract(fit$stan_fit, "Beta")$Beta
+    expect_equal(mean(beta[, 1, 2]), 2, tolerance = 0.01)
+    # the model data are centered: mu in raw units is center + mu
+    mu <- rstan::extract(fit$stan_fit, "mu")$mu
+    expect_equal(mean(mu[, 1]) + fit$arguments$center[[1]], 510,
+      tolerance = 1e-4
+    )
+
+    # gqs() rebuilds Beta with the priors as the fit used them
+    data <- .gqs_data(fit,
+      ahead = 0, Y_future = matrix(0, 0, K), compute_log_lik = 0
+    )
+    gq <- rstan::gqs(stanmodels[[fit$stan_fit@model_name]],
+      draws = as.matrix(fit$stan_fit), data = data
+    )
+    expect_equal(
+      as.matrix(gq, pars = "log_lik"),
+      as.matrix(fit$stan_fit, pars = "log_lik"),
+      ignore_attr = TRUE
+    )
+  }
+
+})
+
+test_that("autoscale = FALSE leaves prior-only fits unshifted", {
+  data(ts_data)
+  example_data <- ts_data[1:50, 1:3]
+  priors <- list(prior_Mu_loc = c(50, 0, 0), prior_Mu_scale = c(0.1, 1, 1))
+  expect_warning(
+    fit <- stan_gvar(example_data,
+      priors = priors, center_only = TRUE, autoscale = FALSE,
+      prior_only = TRUE,
+      n_chains = 1, iter_warmup = 200, iter_sampling = 200, refresh = 0,
+      seed = 1
+    ),
+    "prior_Beta_scale, prior_S"
+  )
+  # prior-only fits have no observed mean to shift by
+  mu <- rstan::extract(fit$stan_fit, "mu")$mu
+  expect_equal(mean(mu[, 1]), 50, tolerance = 0.01)
+
+  # no warning about the defaults with autoscale = TRUE
+  expect_no_warning(
+    stan_gvar(example_data,
+      center_only = TRUE, prior_only = TRUE,
+      n_chains = 1, iter_warmup = 50, iter_sampling = 50, refresh = 0
+    ),
+    message = "autoscale"
+  )
+})
+
 test_that("stan_gvar rejects invalid priors and constant variables", {
   data(ts_data)
   example_data <- ts_data[1:50, 1:3]

@@ -35,9 +35,10 @@ Summarizes, for every edge of the temporal and the
 }
 \details{
 Prior means and standard deviations of the temporal coefficients
-  are taken from the normal priors stored in \code{fit}. For fits with
-  \code{center_only = TRUE}, they are converted to the units of the data,
-  like the posterior (see "Units of the priors" in \code{\link{stan_gvar}}). Those of the
+  are taken from the normal priors stored in \code{fit}, in the units of
+  the posterior: for fits with \code{center_only = TRUE}, they are
+  converted to the units of the data, unless \code{autoscale = FALSE} was
+  used (see "Units of the priors" in \code{\link{stan_gvar}}). Those of the
   partial correlations are estimated from the draws of \code{prior_fit}
   and are \code{NA} if no prior-only fit is provided.
 }
