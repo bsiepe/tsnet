@@ -13,3 +13,6 @@ src/*.dll
 
 .claude
 src/Makevars
+
+# generated from inst/stan by configure at installation
+src/stanExports_*
