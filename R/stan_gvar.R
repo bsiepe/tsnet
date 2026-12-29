@@ -324,38 +324,14 @@ stan_gvar <- function(data,
   if (prior_only && method == "variational") {
     stop("'prior_only = TRUE' is only available for method = \"sampling\".")
   }
-  # non-numeric data fail later with their own error
-  if (!prior_only && is.numeric(as.matrix(data))) {
-    constant <- which(apply(data, MARGIN = 2, stats::sd) == 0)
-    if (length(constant) > 0) {
-      stop(
-        "Each variable must vary over time. Constant column(s): ",
-        paste(constant, collapse = ", "), "."
-      )
-    }
+  if (!prior_only) {
+    .check_data(data)
   }
-
-  # the priors are given for standardized variables. sd_in_model_units
-  # converts them to the units of the model data, which differ only with
-  # center_only
-  if (prior_only) {
-    # the likelihood is skipped, so only the dimensions of the data matter.
-    # this also allows constant placeholder data
-    Y <- matrix(0, nrow(data), ncol(data), dimnames = dimnames(data))
-    data_center <- NULL
-    data_scale <- NULL
-    sd_in_model_units <- rep(1, ncol(data))
-  } else if (isTRUE(center_only)) {
-    Y <- apply(data, MARGIN = 2, scale, center = TRUE, scale = FALSE)
-    data_center <- colMeans(data)
-    data_scale <- rep(1, ncol(data))
-    sd_in_model_units <- apply(data, MARGIN = 2, stats::sd)
-  } else {
-    Y <- apply(data, MARGIN = 2, scale, center = TRUE, scale = TRUE)
-    data_center <- colMeans(data)
-    data_scale <- apply(data, MARGIN = 2, stats::sd)
-    sd_in_model_units <- rep(1, ncol(data))
-  }
+  model_data <- .model_data(data, center_only, prior_only)
+  Y <- model_data$Y
+  data_center <- model_data$center
+  data_scale <- model_data$scale
+  sd_in_model_units <- model_data$sd_in_model_units
 
   K <- ncol(data)
   n_t <- nrow(data)
