@@ -28,7 +28,9 @@ stan_gvar(
 \item{data}{A data frame or matrix containing the time series data of a
 single subject. The data should be in long format,  where the columns
 represent the variables and the rows represent the time points. See the
-example data \code{\link{ts_data}} for the correct format.}
+example data \code{\link{ts_data}} for the correct format. Missing values
+are coded as \code{NA}, and missed beeps are included as rows of
+\code{NA} (see "Missing Data" in Details).}
 
 \item{beep}{A vector of beeps with length of \code{nrow(data)}. The beep indicator
 can be used to remove overnight effects from the last beep of a day to the
@@ -52,6 +54,7 @@ coefficients.}}
 \item{method}{A string indicating the method to use for fitting the model.
 Options are "sampling" (for MCMC estimation) or "variational" (for
 variational inference). We currently recommend only using MCMC estimation.
+Variational inference can underestimate posterior standard deviations.
 Default: \code{"sampling"}.}
 
 \item{cov_prior}{A string indicating the prior distribution to use for the
@@ -89,7 +92,8 @@ the data and prior objects. Default is \code{TRUE}.}
 
 \item{ahead}{An integer specifying the forecast horizon. Default is \code{0}. If `ahead` is
 greater than 0, the function will return posterior predictive forecasts for the specified number of time points.
-This functionality is experimental and may not work as expected.}
+This functionality is experimental and may not work as expected. It is not
+available for data with missing values.}
 
 \item{...}{Additional arguments passed to the \code{\link[rstan:sampling]{rstan::sampling}} or
 \code{\link[rstan:vb]{rstan::vb}}  function.}
@@ -122,8 +126,8 @@ Details.}
 \value{
 A \code{tsnet_fit} object in list format. The object contains the
  following elements:
- \item{fit}{A stanfit object containing the fitted model.}
- \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the sample means and standard deviations used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "sd_in_model_units" contains the observed standard deviations in the units of the model data (1 unless \code{center_only = TRUE}), which are used to convert the priors, and "autoscale" whether they were. "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day).}
+ \item{stan_fit}{A stanfit object containing the fitted model.}
+ \item{arguments}{The number of variables "p", the number of time points "n_t", the column names "cnames", and the arguments used in the function call. "center" and "scale" contain the means and standard deviations of the observed values used to standardize the data (standard deviations of 1 if \code{center_only = TRUE}, both \code{NULL} for prior-only fits). "sd_in_model_units" contains the observed standard deviations in the units of the model data (1 unless \code{center_only = TRUE}), which are used to convert the priors, and "autoscale" whether they were. "beep" and "day" contain the corresponding arguments, and "has_prev" indicates for each row whether the transition into it is modeled (0 for the first row and, with \code{rmv_overnight = TRUE}, for the first row of each day, as well as for rows that are not used because of missing values). "missing" contains one row for each missing value with its row in the data ("time"), its variable ("variable" and "variable_id"), and its position in \code{Y_mis} ("index", \code{NA} if it is not imputed).}
 }
 \description{
 This function fits a Bayesian GVAR model to the provided data
@@ -133,8 +137,8 @@ This function fits a Bayesian GVAR model to the provided data
   an LKJ prior on the contemporaneous effects. \code{rstan} is used as a backend
   for fitting the model in Stan. Data should be provided in long format, where
   the columns represent the variables and the rows represent the time points.
-  Data are automatically z-scaled for estimation. The model currently does not
-  support missing data.
+  Data are automatically z-scaled for estimation. Missing values are imputed
+  during estimation.
 }
 \details{
 \bold{General Information}
@@ -180,13 +184,47 @@ This function fits a Bayesian GVAR model to the provided data
 
   Consecutive rows of \code{data} are treated as consecutive time points.
   If rows of missed beeps or days were dropped, the rows around the gap
-  are nevertheless treated as one time step apart. If \code{beep} or
-  \code{day} suggest such gaps, a warning is given: if the beep number
+  are nevertheless treated as one time step apart. To avoid this, include
+  missed beeps or days as rows of \code{NA}. If \code{beep} or
+  \code{day} suggest gaps, a warning is given: if the beep number
   increases by more than 1 within a day, if a day other than the first
   starts above the smallest beep number, or, without \code{beep}, if
   \code{day} increases by more than 1. The warnings can be ignored if the
   beep numbers skip on purpose. With \code{rmv_overnight = TRUE}, the
   transitions into the first row of each day are not modeled.
+
+  \bold{Missing Data}
+
+  Missing values are parameters of the model (\code{Y_mis}) and are
+  estimated together with the other parameters, both for single missing
+  values and for completely missed beeps. Their uncertainty carries over to
+  all other parameters. This assumes that values are missing at random:
+  missingness may depend on observed values, but not on the missing values
+  themselves. Rows with missing values still need a value for \code{beep}
+  and \code{day}, if these are used. Models with missing values take longer
+  to sample.
+
+  The first row of the series is only used to predict the second one. If it
+  is incomplete, the model starts at the first complete row. Earlier rows
+  are not modeled or imputed; their observed values only enter the means and
+  standard deviations used to standardize the data. With
+  \code{rmv_overnight = TRUE}, this applies to each day: a missed first beep
+  of a day is not imputed, days without a complete row are not used, and
+  variables that are measured only once per day result in an error.
+
+  With \code{rmv_overnight = FALSE}, nights can be modeled as several
+  unobserved time points by adding rows of \code{NA} between days, as many
+  as beeps would fit into the night. If \code{beep} and \code{day} are used,
+  these rows continue the beep numbers of the previous day (e.g., 7, 8, and 9
+  after beep 6). This assumes that the process continues overnight as during
+  the day.
+
+  The draws of the missing values can be obtained with
+  \code{rstan::extract(fit$stan_fit, "Y_mis")}. Each row of
+  \code{fit$arguments$missing} describes one missing value, and
+  \code{index} is its column in these draws. To return to the original scale,
+  multiply the draws by \code{fit$arguments$scale[variable_id]} and add
+  \code{fit$arguments$center[variable_id]}.
 
   \bold{Prior Setup}
 
