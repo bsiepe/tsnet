@@ -10,9 +10,10 @@ data {
   int<lower=0> T; // number of time points
   //int<lower=0> N; // number of
   array[T] int<lower=0, upper=1> has_prev; // 0: transition into t not modeled
-  array[T] vector[K] Y; // responses, 0 if missing
+  // Responses. Missing cells use 0 as a placeholder (see mis_t/mis_k)
+  array[T] vector[K] Y;
   // Missing values
-  int<lower=0> N_mis; // number of missing cells
+  int<lower=0> N_mis; // number of imputed cells (none in unused rows)
   array[N_mis] int<lower=1, upper=T> mis_t; // their time points
   array[N_mis] int<lower=1, upper=K> mis_k; // their variables
   // Priors

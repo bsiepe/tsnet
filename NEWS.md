@@ -89,6 +89,8 @@
 * `stan_gvar()` now stops with an error if the data contain infinite values, or
   if a variable has fewer than two different observed values in the rows that
   the model predicts.
+* `stan_gvar()` now stops with an error if `center_only` is not `TRUE` or
+  `FALSE`. Before, other values were treated as `FALSE`.
 
 # tsnet 0.2.0
 * Fixed documentation issues (e.g., wrong display of LaTex equations).

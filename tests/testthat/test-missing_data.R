@@ -33,7 +33,14 @@ test_that("stan_gvar checks the data before sampling", {
   expect_error(stan_gvar(Y), "Constant column\\(s\\): 2")
 })
 
-test_that("stan_gvar reports unused rows and variables without outcomes", {
+test_that("stan_gvar requires center_only to be TRUE or FALSE", {
+  Y <- ts_data[1:20, 1:3]
+  for (center_only in list(NA, NULL, 1, c(TRUE, FALSE))) {
+    expect_error(stan_gvar(Y, center_only = center_only), "TRUE or FALSE")
+  }
+})
+
+test_that("stan_gvar reports unused rows and variables without variation", {
   Y <- as.matrix(ts_data[1:24, 1:3])
   beep <- rep(1:6, 4)
 

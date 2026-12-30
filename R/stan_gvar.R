@@ -352,8 +352,11 @@ stan_gvar <- function(data,
   if (!isTRUE(autoscale) && !isFALSE(autoscale)) {
     stop("'autoscale' must be either TRUE or FALSE.")
   }
+  if (!isTRUE(center_only) && !isFALSE(center_only)) {
+    stop("'center_only' must be either TRUE or FALSE.")
+  }
   # standardizing the data already depends on their standard deviations
-  if (!autoscale && !isTRUE(center_only)) {
+  if (!autoscale && !center_only) {
     stop("'autoscale = FALSE' requires 'center_only = TRUE'.")
   }
   if (prior_only && ahead > 0) {
@@ -383,7 +386,7 @@ stan_gvar <- function(data,
   rows <- .modeled_rows(Y, has_prev)
   .check_modeled_rows(rows)
   if (!prior_only) {
-    .check_outcomes(data, rows$has_prev)
+    .check_variation_in_predicted_rows(data, rows$has_prev)
   }
   has_prev <- rows$has_prev
   missing_cells <- .missing_cells(Y, rows$used)

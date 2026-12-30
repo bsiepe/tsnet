@@ -46,7 +46,6 @@
       sd_in_model_units = rep(1, ncol(data))
     ))
   }
-  center_only <- isTRUE(center_only)
   # scale() ignores missing values
   Y <- apply(data, MARGIN = 2, scale, center = TRUE, scale = !center_only)
   observed_sd <- .observed_sd(data)
@@ -68,8 +67,8 @@
 # which rows the likelihood uses if values are missing. a stretch of rows
 # starts at t = 1 and, with rmv_overnight, on each day (has_prev = 0). its
 # first row is only a predictor, so missing values in it would need a prior.
-# as in mlts, each stretch therefore starts at its first complete row. all
-# later missing values are imputed, also those of completely missing rows
+# each stretch therefore starts at its first complete row. all later missing
+# values are imputed, also those of completely missing rows
 .modeled_rows <- function(Y, has_prev) {
   is_complete <- rowSums(is.na(Y)) == 0
   used <- rep(FALSE, nrow(Y))
@@ -102,12 +101,13 @@
   )
 }
 
-# the model explains the values in rows with a modeled transition. a variable
-# without variation in these rows has no information on its innovation
-# variance, even if it varies in rows that are only predictors or not used
-.check_outcomes <- function(data, has_prev) {
-  outcomes <- as.matrix(data)[has_prev == 1, , drop = FALSE]
-  n_values <- apply(outcomes, MARGIN = 2, function(x) {
+# each variable has to vary in the rows that the model predicts (has_prev = 1),
+# because its innovation variance is estimated from these rows. .check_data()
+# does not ensure this: it looks at all rows, also at those that are not
+# predicted (the first row of a stretch) or not used
+.check_variation_in_predicted_rows <- function(data, has_prev) {
+  predicted <- as.matrix(data)[has_prev == 1, , drop = FALSE]
+  n_values <- apply(predicted, MARGIN = 2, function(x) {
     length(unique(x[!is.na(x)]))
   })
   too_few <- which(n_values < 2)
@@ -115,32 +115,41 @@
     stop(
       "Each variable needs at least 2 different observed values in the rows ",
       "that the model predicts. Affected column(s): ",
-      paste(too_few, collapse = ", "), ". The first complete row of the ",
-      "series (or of each day with 'rmv_overnight = TRUE') is only used to ",
-      "predict the next row, and rows before it are not used."
+      paste(too_few, collapse = ", "), ". The model does not predict the ",
+      "first complete row of the series (or of each day with ",
+      "'rmv_overnight = TRUE') or the rows before it."
     )
   }
   invisible()
 }
 
-# one row per missing cell of Y, sorted by time and then by variable. index is
-# the position in the parameter Y_mis of the stan models, or NA for cells in
-# rows that are not used
+# lists the missing cells of Y in a data frame with one row per cell:
+# - time: row of the cell in Y
+# - variable, variable_id: name and number of its column in Y
+# - index: position of the cell in the parameter Y_mis of the stan models. NA if
+#   the cell is in a row that is not used, because it is then not imputed
 .missing_cells <- function(Y, used) {
-  cells <- which(is.na(Y), arr.ind = TRUE)
-  cells <- cells[order(cells[, 1], cells[, 2]), , drop = FALSE]
+  time <- row(Y)[is.na(Y)]
+  variable_id <- col(Y)[is.na(Y)]
+  # sort by time and, within a time point, by variable
+  sorted <- order(time, variable_id)
+  time <- time[sorted]
+  variable_id <- variable_id[sorted]
+
+  # number the imputed cells in this order
+  imputed <- used[time]
+  index <- rep(NA_integer_, length(time))
+  index[imputed] <- seq_len(sum(imputed))
+
   cnames <- colnames(Y)
   if (is.null(cnames)) {
     cnames <- paste0("V", seq_len(ncol(Y)))
   }
-  time <- as.integer(cells[, 1])
-  index <- cumsum(used[time])
-  index[!used[time]] <- NA
   data.frame(
     time = time,
-    variable = cnames[cells[, 2]],
-    variable_id = as.integer(cells[, 2]),
-    index = as.integer(index)
+    variable = cnames[variable_id],
+    variable_id = variable_id,
+    index = index
   )
 }
 
