@@ -63,7 +63,7 @@ print.compare_gvar <- function(x,
 #'
 #' This method provides a summary of the Bayesian GVAR model fitted with \code{\link{stan_gvar}}.
 #' It prints general information about the model, including the estimation method and the number of chains and iterations
-#' It also prints the posterior mean of the temporal and contemporaneous coefficients.
+#' It also prints the number of missing values, if there are any, and the posterior mean of the temporal and contemporaneous coefficients.
 #'
 #' @param x A tsnet_fit object.
 #' @param ... Additional arguments passed to the print method (currently not used).
@@ -124,6 +124,7 @@ print.tsnet_fit <- function(x,
       "so that all summaries describe the prior distribution."
     )
   }
+  .print_missing(x)
   cat("\n")
 
   post_samps <- stan_fit_convert(x, return_params = c("beta", "pcor"))
@@ -144,5 +145,25 @@ print.tsnet_fit <- function(x,
 
 }
 
-
+# prints nothing for complete data
+.print_missing <- function(fit) {
+  if (!.has_missing(fit)) {
+    return(invisible())
+  }
+  missing <- fit$arguments$missing
+  not_imputed <- is.na(missing$index)
+  cat(
+    "\nMissing values:", nrow(missing), "of",
+    fit$arguments$n_t * fit$arguments$p, "values, of which",
+    sum(!not_imputed), "were imputed (see imputed_values())."
+  )
+  # all unused rows have missing values, because the rows of a stretch are used
+  # from its first complete row on
+  n_unused <- length(unique(missing$time[not_imputed]))
+  if (n_unused > 0) {
+    cat(
+      "\nRows not used:", n_unused, "(see 'Missing Data' in ?stan_gvar)."
+    )
+  }
+}
 

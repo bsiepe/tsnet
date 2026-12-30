@@ -278,6 +278,7 @@ test_that("fits store which cells were missing", {
 
   fit <- fit_missing(Y)
   expect_equal(is.na(fit$arguments$data), is.na(Y), ignore_attr = TRUE)
+  expect_output(print(fit), "Missing values: 13 of 72")
   expect_error(lfo.stan_gvar(fit), "missing values")
   expect_error(.gqs_data(fit, 0, NULL, 0), "missing values")
 
@@ -309,18 +310,13 @@ test_that("missing values are imputed close to their true values", {
   Y[sample(2:200, 30), 1] <- NA
   Y[sample(2:200, 15), ] <- NA
   fit <- suppressWarnings(stan_gvar(Y, n_chains = 2, refresh = 0, seed = 1))
-  cells <- fit$arguments$missing
-  draws <- rstan::extract(fit$stan_fit, "Y_mis")$Y_mis
-  k <- cells$variable_id
-  draws <- sweep(sweep(draws, 2, fit$arguments$scale[k], "*"), 2,
-    fit$arguments$center[k], "+")
-  truth <- complete[cbind(cells$time, k)]
-  interval <- apply(draws, 2, stats::quantile, c(0.025, 0.975))
-  covered <- mean(truth > interval[1, ] & truth < interval[2, ])
+  imputed <- imputed_values(fit)
+  truth <- complete[cbind(imputed$time, imputed$variable_id)]
+  covered <- mean(truth > imputed$lower & truth < imputed$upper)
   expect_gt(covered, 0.85)
   # better than imputing the observed mean
-  center <- fit$arguments$center[k]
-  expect_lt(mean((colMeans(draws) - truth)^2), 0.7 * mean((center - truth)^2))
+  center <- colMeans(Y, na.rm = TRUE)[imputed$variable_id]
+  expect_lt(mean((imputed$mean - truth)^2), 0.7 * mean((center - truth)^2))
 })
 
 test_that("forecasts with missing values are rejected", {
