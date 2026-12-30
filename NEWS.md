@@ -86,6 +86,9 @@
   `rmv_overnight = TRUE`). `arguments$missing` lists the missing values.
   Before, data with missing values resulted in a fit without draws. Forecasts
   with `ahead` are not available for data with missing values.
+* The new function `imputed_values()` returns the posterior mean, standard
+  deviation, and 95% interval of each imputed value on the original scale.
+  `print()` for `tsnet_fit` objects reports the number of missing values.
 * `stan_gvar()` now stops with an error if the data contain infinite values, or
   if a variable has fewer than two different observed values in the rows that
   the model predicts.

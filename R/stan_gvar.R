@@ -171,12 +171,8 @@
 #'   after beep 6). This assumes that the process continues overnight as during
 #'   the day.
 #'
-#'   The draws of the missing values can be obtained with
-#'   \code{rstan::extract(fit$stan_fit, "Y_mis")}. Each row of
-#'   \code{fit$arguments$missing} describes one missing value, and
-#'   \code{index} is its column in these draws. To return to the original scale,
-#'   multiply the draws by \code{fit$arguments$scale[variable_id]} and add
-#'   \code{fit$arguments$center[variable_id]}.
+#'   \code{\link{imputed_values}} summarizes the imputed values on the original
+#'   scale and describes how to obtain their draws.
 #'
 #'   \bold{Prior Setup}
 #'
