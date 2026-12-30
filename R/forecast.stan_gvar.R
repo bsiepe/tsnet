@@ -210,18 +210,23 @@ forecast.stan_gvar <- function(fitobj,
 # stan data for rstan::gqs() with the draws of a fit. Beta is reconstructed
 # from Beta_raw and its prior, so the priors have to be the ones the fit used
 .gqs_data <- function(fit, ahead, Y_future, compute_log_lik) {
+  if (.has_missing(fit)) {
+    stop("Forecasts are not available for fits with missing values.")
+  }
   priors <- .fit_model_priors(fit)
-  list(
-    Y = as.matrix(fit$arguments$data),
+  Y <- as.matrix(fit$arguments$data)
+  no_missing <- .missing_cells(Y, used = rep(TRUE, nrow(Y)))
+  c(list(
+    Y = Y,
     K = fit$arguments$p,
     "T" = fit$arguments$n_t,
     beep = eval(fit$arguments$fn_args$beep),
     has_prev = .fit_has_prev(fit),
     prior_Beta_loc = priors$prior_Beta_loc,
     prior_Beta_scale = priors$prior_Beta_scale,
-    prior_Mu_loc = priors$prior_Mu_loc,
-    prior_Mu_scale = priors$prior_Mu_scale,
-    prior_log_sd_loc = priors$prior_log_sd_loc,
+    prior_Mu_loc = as.array(priors$prior_Mu_loc),
+    prior_Mu_scale = as.array(priors$prior_Mu_scale),
+    prior_log_sd_loc = as.array(priors$prior_log_sd_loc),
     prior_Rho_loc = priors$prior_Rho_loc,
     prior_Rho_scale = priors$prior_Rho_scale,
     prior_Eta = priors$prior_Eta,
@@ -231,7 +236,7 @@ forecast.stan_gvar <- function(fitobj,
     Y_future = Y_future,
     compute_log_lik = compute_log_lik,
     prior_only = as.integer(isTRUE(fit$arguments$prior_only))
-  )
+  ), .missing_stan_data(no_missing))
 }
 
 #' Create a List of \code{tsnet_fit} Objects

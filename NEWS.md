@@ -80,6 +80,17 @@
   deviations (#10).
 * `simulate()` for `tsnet_fit` objects simulates around the drawn process
   means.
+* `stan_gvar()` now supports missing values, coded as `NA`. They are
+  estimated together with the other parameters, also for completely missed
+  beeps. The model starts at the first complete row (of each day with
+  `rmv_overnight = TRUE`). `arguments$missing` lists the missing values.
+  Before, data with missing values resulted in a fit without draws. Forecasts
+  with `ahead` are not available for data with missing values.
+* `stan_gvar()` now stops with an error if the data contain infinite values, or
+  if a variable has fewer than two different observed values in the rows that
+  the model predicts.
+* `stan_gvar()` now stops with an error if `center_only` is not `TRUE` or
+  `FALSE`. Before, other values were treated as `FALSE`.
 
 # tsnet 0.2.0
 * Fixed documentation issues (e.g., wrong display of LaTex equations).

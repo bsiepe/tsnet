@@ -1,12 +1,21 @@
 ////////////////////////////////////////////////////////////////////////////////
 // VAR-Model with Custom Priors
 ////////////////////////////////////////////////////////////////////////////////
+functions {
+#include /include/complete_data.stan
+}
+////////////////////////////////////////////////////////////////////////////////
 data {
   int<lower=0> K; // number of predictors
   int<lower=0> T; // number of time points
   array[T] int beep; // beep number
   array[T] int<lower=0, upper=1> has_prev; // 0: transition into t not modeled
-  array[T] vector[K] Y; // responses
+  // Responses. Missing cells use 0 as a placeholder (see mis_t/mis_k)
+  array[T] vector[K] Y;
+  // Missing values
+  int<lower=0> N_mis; // number of imputed cells (none in unused rows)
+  array[N_mis] int<lower=1, upper=T> mis_t; // their time points
+  array[N_mis] int<lower=1, upper=K> mis_k; // their variables
   // Priors
   matrix[K,K] prior_Beta_loc; // locations for priors on Beta matrix
   matrix[K,K] prior_Beta_scale;  // scales for priors on Beta matrix
@@ -36,6 +45,9 @@ parameters {
 
   // Process means
   vector[K] mu;
+
+  // Missing values
+  vector[N_mis] Y_mis;
 
   // Contemporaneous
   cholesky_factor_corr[K] L_Theta;
@@ -88,12 +100,13 @@ model {
       }
     }
   if(prior_only == 0){
+    array[T] vector[K] Y_full = complete_data(Y, Y_mis, mis_t, mis_k);
     // Cholesky decomposition of the covariance matrix
     matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
     for(t in 2:T){
       if(has_prev[t] == 1){
-        vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
-        target += multi_normal_cholesky_lpdf(Y[t,] | cond_mean, Sigma_chol);
+        vector[K] cond_mean = mu + Beta * (Y_full[t-1] - mu);
+        target += multi_normal_cholesky_lpdf(Y_full[t,] | cond_mean, Sigma_chol);
       }
     }
   }
@@ -110,11 +123,14 @@ generated quantities {
 
   // Cholesky decomposition of the covariance matrix
   matrix[K, K] Sigma_chol = diag_pre_multiply(exp(sigma_theta), L_Theta);
-  for (t in 2:T) {
-    if (has_prev[t] == 1) {
-      vector[K] cond_mean = mu + Beta * (Y[t-1] - mu);
-      // use t here meaning that ll of timepoint two is stored in log_lik[2]
-      log_lik[t] = multi_normal_cholesky_lpdf(Y[t, ] | cond_mean, Sigma_chol);
+  {
+    array[T] vector[K] Y_full = complete_data(Y, Y_mis, mis_t, mis_k);
+    for (t in 2:T) {
+      if (has_prev[t] == 1) {
+        vector[K] cond_mean = mu + Beta * (Y_full[t-1] - mu);
+        // use t here meaning that ll of timepoint two is stored in log_lik[2]
+        log_lik[t] = multi_normal_cholesky_lpdf(Y_full[t, ] | cond_mean, Sigma_chol);
+      }
     }
   }
   if(ahead > 0){
