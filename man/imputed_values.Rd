@@ -40,13 +40,17 @@ The imputed values are part of the model, so their distribution
   \code{\link{stan_gvar}}). These values are listed with \code{NA} in all
   summaries.
 
-  The draws are available with
-  \code{rstan::extract(fit$stan_fit, "Y_mis")$Y_mis}. They have one column
-  for each imputed value, in the same order as the rows of the result
-  (skipping rows with \code{NA}), and are in the units of the model.
-  Multiplying them by \code{fit$arguments$scale[variable_id]} and adding
-  \code{fit$arguments$center[variable_id]} converts them to the original
-  scale.
+  The draws of the imputed values have one column for each imputed value, in
+  the same order as the rows of the result (skipping rows with \code{NA}), and
+  are in the units of the model. To convert them to the original scale, each
+  column needs the scale and center of its variable:
+  \preformatted{
+draws <- rstan::extract(fit$stan_fit, "Y_mis")$Y_mis
+imputed <- subset(fit$arguments$missing, !is.na(index))
+id <- imputed$variable_id
+draws <- sweep(draws, 2, fit$arguments$scale[id], "*")
+draws <- sweep(draws, 2, fit$arguments$center[id], "+")
+  }
 }
 \examples{
 \donttest{

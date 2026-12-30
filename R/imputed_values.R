@@ -22,13 +22,17 @@
 #'   \code{\link{stan_gvar}}). These values are listed with \code{NA} in all
 #'   summaries.
 #'
-#'   The draws are available with
-#'   \code{rstan::extract(fit$stan_fit, "Y_mis")$Y_mis}. They have one column
-#'   for each imputed value, in the same order as the rows of the result
-#'   (skipping rows with \code{NA}), and are in the units of the model.
-#'   Multiplying them by \code{fit$arguments$scale[variable_id]} and adding
-#'   \code{fit$arguments$center[variable_id]} converts them to the original
-#'   scale.
+#'   The draws of the imputed values have one column for each imputed value, in
+#'   the same order as the rows of the result (skipping rows with \code{NA}), and
+#'   are in the units of the model. To convert them to the original scale, each
+#'   column needs the scale and center of its variable:
+#'   \preformatted{
+#' draws <- rstan::extract(fit$stan_fit, "Y_mis")$Y_mis
+#' imputed <- subset(fit$arguments$missing, !is.na(index))
+#' id <- imputed$variable_id
+#' draws <- sweep(draws, 2, fit$arguments$scale[id], "*")
+#' draws <- sweep(draws, 2, fit$arguments$center[id], "+")
+#'   }
 #'
 #' @return A data frame with one row per missing value, sorted by time, and the
 #'   columns \code{time} (row in the data), \code{variable} and
@@ -81,18 +85,26 @@ imputed_values <- function(fit, scale = c("original", "transformed")) {
     return(out)
   }
 
+  if (!"Y_mis" %in% .saved_pars(fit)) {
+    stop(
+      "The fit contains no draws of 'Y_mis'. Refit the model without excluding ",
+      "'Y_mis' from the saved parameters."
+    )
+  }
+
   # one column per imputed value
   draws <- .extract_draws(fit, "Y_mis")[, missing$index[imputed], drop = FALSE]
+  center <- 0
+  scale_by <- 1
   if (scale == "original") {
     variable_id <- missing$variable_id[imputed]
-    for (j in seq_along(variable_id)) {
-      draws[, j] <- draws[, j] * fit$arguments$scale[variable_id[j]]
-      draws[, j] <- draws[, j] + fit$arguments$center[variable_id[j]]
-    }
+    center <- fit$arguments$center[variable_id]
+    scale_by <- fit$arguments$scale[variable_id]
   }
-  out$mean[imputed] <- colMeans(draws)
-  out$sd[imputed] <- apply(draws, 2, stats::sd)
-  out$lower[imputed] <- apply(draws, 2, stats::quantile, probs = 0.025)
-  out$upper[imputed] <- apply(draws, 2, stats::quantile, probs = 0.975)
+  quantiles <- apply(draws, 2, stats::quantile, probs = c(0.025, 0.975))
+  out$mean[imputed] <- center + scale_by * colMeans(draws)
+  out$sd[imputed] <- scale_by * apply(draws, 2, stats::sd)
+  out$lower[imputed] <- center + scale_by * quantiles[1, ]
+  out$upper[imputed] <- center + scale_by * quantiles[2, ]
   out
 }

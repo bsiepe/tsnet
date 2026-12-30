@@ -25,7 +25,10 @@ imputed_draws <- function(fit, par) {
 }
 
 test_that("imputed_values summarizes the draws on both scales", {
-  local_mocked_bindings(.extract_draws = imputed_draws)
+  local_mocked_bindings(
+    .extract_draws = imputed_draws,
+    .saved_pars = function(fit) "Y_mis"
+  )
   draws <- imputed_draws(NULL, "Y_mis")
 
   res <- imputed_values(imputed_fit(), scale = "transformed")
@@ -44,6 +47,10 @@ test_that("imputed_values summarizes the draws on both scales", {
   expect_equal(original$sd, res$sd * c(NA, 0.1, 10))
   expect_equal(original$lower, c(NA, -1.095, 100.5))
   expect_equal(original$upper, c(NA, -0.905, 119.5))
+
+  # a large center does not reduce the precision of the SD
+  large <- imputed_values(imputed_fit(center = c(a = 1e15, b = -1e15)))
+  expect_equal(large$sd, original$sd)
 })
 
 test_that("imputed_values works without imputed values", {
@@ -71,6 +78,9 @@ test_that("imputed_values rejects unsuitable input", {
   old <- imputed_fit()
   old$arguments$missing <- NULL
   expect_error(imputed_values(old), "Refit the model")
+  # draws of the missing values not saved
+  local_mocked_bindings(.saved_pars = function(fit) c("Beta", "lp__"))
+  expect_error(imputed_values(imputed_fit()), "no draws of 'Y_mis'")
 })
 
 test_that("print reports missing values", {
